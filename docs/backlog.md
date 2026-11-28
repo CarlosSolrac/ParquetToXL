@@ -207,9 +207,9 @@ bug, not a design preference. **Confirmed** means the code was read and the clai
 `533c281`; **unconfirmed** means one audit's probe or reading found it and nobody has reproduced it
 since. Each fix needs a failing test first.
 
-### 9.1 Data refusals crash `pqx` and skip the remaining profiles — confirmed
+### 9.1 Data refusals crash `pqx` and skip the remaining profiles — fixed
 
-The per-profile boundary at `pqx_pipeline/cli.py:461` catches
+The original per-profile boundary at `pqx_pipeline/cli.py:461` caught
 `(OwnershipError, StagingError, NotImplementedError, ValueError)`. Eight project exceptions derive
 directly from `Exception`, so `IngestError`, `BucketingError`, `CalendarError` (and
 `DateDecodeError`), `CapacityError`, and `PortableNameError` escape `main`: no refusal is printed,
@@ -221,9 +221,14 @@ Reproduced three ways: the Claude audit (a `20251399` value under `YYYYMMDD`), t
 probe (an unreadable Parquet source), and `e2e/RESULTS.json`, whose `null_dates_refused` case exits
 `-1` with `"escaped": "BucketingError: ..."`.
 
-The audits agree on the fix: one project base exception that every package's root subclasses,
-caught once per profile, so the catch no longer includes bare `ValueError` (which today also turns
+The audits agreed on the fix: one project base exception that every package's root subclasses,
+caught once per profile, so the catch no longer includes bare `ValueError` (which also turned
 programming errors into exit 3 without a traceback).
+
+**Fixed:** `pqx_common.PqxError` is the shared base for all eight package roots, and the CLI catches
+it once per profile while preserving the explicit `NotImplementedError` refusal for balanced
+planning. Bare `ValueError` is no longer caught. A CLI regression test proves an unreadable Parquet
+source refuses its own profile and the next valid profile still publishes.
 
 ### 9.2 The lease TTL can never expire a run, and every report says `0s` — confirmed
 

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from pqx_common.errors import PqxError
 
-class CalendarError(Exception):
+
+class CalendarError(PqxError):
     """Base class for every refusal this package makes.
 
     Present so a caller can catch the whole family without naming each member, and so a

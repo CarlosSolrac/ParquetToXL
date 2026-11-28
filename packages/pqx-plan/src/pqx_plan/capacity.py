@@ -23,6 +23,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from pqx_common.errors import PqxError
+
 from pqx_plan.config import ProfileLimits
 
 __all__ = [
@@ -46,7 +48,7 @@ HEADER_ROWS: Final[int] = 1
 """V1 writes exactly one header row per sheet, with no index or title rows."""
 
 
-class CapacityError(Exception):
+class CapacityError(PqxError):
     """A profile's limits cannot accommodate the data, or a shape cannot be exported at all.
 
     Always a refusal, never a silent adjustment: ``partitioning-spec.md`` forbids dropping rows or

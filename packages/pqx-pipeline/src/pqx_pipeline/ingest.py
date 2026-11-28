@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import polars as pl
+from pqx_common.errors import PqxError
 from pqx_frame.conversion.to_excel import DataframeConversionToExcel
 from pqx_frame.hashing.binary_aggregate import DataFrameHasherBinaryAggregateHash
 from pqx_frame.metadata.extract import DescribedDataframe, describe_dataframe
@@ -38,7 +39,7 @@ PARQUET_SUFFIX: str = ".parquet"
 """Stripped to give ``{source_stem}`` its value."""
 
 
-class IngestError(Exception):
+class IngestError(PqxError):
     """A source could not be read or described."""
 
 

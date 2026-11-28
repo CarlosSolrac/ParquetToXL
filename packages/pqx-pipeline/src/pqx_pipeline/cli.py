@@ -42,6 +42,7 @@ import datetime as dt
 import sys
 from typing import TYPE_CHECKING, Final
 
+from pqx_common import PqxError
 from pqx_common.paths import ZPath
 from pqx_plan.config import ExportConfig
 from pqx_plan.manifest import RunManifest
@@ -50,12 +51,11 @@ from pqx_plan.semantics import ConfigSemanticError, validate_config
 from pqx_report.model import RunReport
 from pqx_report.render import render_markdown
 from pqx_sidecar.document import SidecarDocument
-from pqx_staging.errors import StagingError
 from pqx_verify.fragments import ManifestVerdict, verify_manifest
 from pydantic import ValidationError
 
 from pqx_pipeline.locations import REPORT_JSON_GLOB, manifest_path, reports_directory
-from pqx_pipeline.run import OwnershipError, Preview, RunInstants, RunOptions, RunOutcome, describe_sources, preview_profile, run_profile, select_profile
+from pqx_pipeline.run import Preview, RunInstants, RunOptions, RunOutcome, describe_sources, preview_profile, run_profile, select_profile
 from pqx_pipeline.staleness import ProfileStaleness, SourceStaleness, excel_record, read_receipt
 
 if TYPE_CHECKING:
@@ -244,18 +244,22 @@ def _preview(invocation: Invocation, profile: ProfileSettings, *, write: bool) -
     return EXIT_OK
 
 
+class SidecarSchemaError(PqxError):
+    """A published sidecar does not describe the workbook schema needed for verification."""
+
+
 def _schema_of(sidecar: UPath) -> dict[str, pl.DataType]:
     """Return the dtypes of the frame that was written, read back from a published sidecar.
 
     Raises:
-        ValueError: The sidecar carries no ToExcel record, so it does not describe what was
+        SidecarSchemaError: The sidecar carries no ToExcel record, so it does not describe what was
             written and the fragments cannot be read back as the manifest describes them.
     """
     document: SidecarDocument = SidecarDocument.model_validate_json(sidecar.read_text(encoding="utf-8"))
     record: DataframeColumnsMetadata | None = excel_record(document)
     if record is None:
         message: str = f"{sidecar} carries no ToExcel record, so it does not describe the frame that was written"
-        raise ValueError(message)
+        raise SidecarSchemaError(message)
     return {column.name: column.dtype.to_polars() for column in record.columns}
 
 
@@ -458,7 +462,7 @@ def main(argv: Sequence[str] | None = None, *, stream: TextIO | None = None, now
         # sequence of runs each revealing one more problem.
         try:
             worst = max(worst, verb(invocation, profile))
-        except (OwnershipError, StagingError, NotImplementedError, ValueError) as refusal:
+        except (PqxError, NotImplementedError) as refusal:
             invocation.say(f"pqx: profile {profile.name!r}: {refusal}")
             worst = max(worst, EXIT_REFUSED)
     return worst

@@ -768,6 +768,11 @@ failure** — `status` exits `0` whether or not there is work to do, because tha
 was asked for. Each profile is refused on its own account, so one destination owned by something
 else does not stop the profiles that would have succeeded.
 
+**Per-profile error boundary, fixed (2026-11-27).** Every package's expected refusal now derives
+from `pqx_common.PqxError`, which the CLI catches around each profile. `NotImplementedError` remains
+an explicit refusal for balanced planning that is not wired into a run; bare `ValueError` is no
+longer swallowed, so programming errors keep their traceback.
+
 ⚠️ **`balanced` planning is not wired into a run.** `plan_balanced_sheets` and
 `minimum_balanced_workbooks` exist and are tested; nothing yet chooses between them and the
 calendar path inside a run, and a profile that asks for it is refused by name rather than silently

@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from pqx_common.errors import PqxError
+
 __all__ = [
     "AZURE_BLOB_NAME_LIMIT",
     "IDENTIFIER_PATTERN",
@@ -76,7 +78,7 @@ is the first instance found: the schema and the model would have classified ``"s
 differently while looking like they said the same thing."""
 
 
-class PortableNameError(Exception):
+class PortableNameError(PqxError):
     """A name would not survive at one of this project's destinations.
 
     Named for the rule rather than the host, because the point is that the check does not depend

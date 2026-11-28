@@ -5,6 +5,7 @@ place that knows a path may be remote. ``configure_logging`` is the one call tha
 structlog over the standard library.
 """
 
+from pqx_common.errors import PqxError
 from pqx_common.paths import ZPath, zpath
 
-__all__ = ["ZPath", "zpath"]
+__all__ = ["PqxError", "ZPath", "zpath"]

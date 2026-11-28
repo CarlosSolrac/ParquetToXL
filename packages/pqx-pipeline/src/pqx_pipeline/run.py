@@ -26,6 +26,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from pqx_common.errors import PqxError
 from pqx_common.paths import ZPath
 from pqx_plan.allocate import AllocatedWorkbook, allocate_workbooks, order_profile_sheets
 from pqx_plan.capacity import SourceShape, fits_one_workbook
@@ -83,7 +84,7 @@ PLANNER_VERSION: str = "1"
 current, which is why the receipt records it and selection compares it."""
 
 
-class OwnershipError(Exception):
+class OwnershipError(PqxError):
     """The output directory does not belong to this configuration and profile.
 
     Deletion is refused when this fires, so an unexpected receipt -- or none at all where files

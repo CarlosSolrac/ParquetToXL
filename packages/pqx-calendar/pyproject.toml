@@ -3,12 +3,13 @@ name = "pqx-calendar"
 version = "0.1.0"
 description = "Date-column interpretation, period keys, period labels and calendar grids."
 requires-python = ">=3.13"
-# Only pydantic and the timezone database. The dependency diagram puts this package
-# between pqx-common and pqx-plan, and "pure" is the whole reason it is separable:
-# no Polars, no I/O, no frame types. tzdata is here for the same reason pqx-frame
+# Pydantic and tzdata are the external dependencies. pqx-common is included only for
+# its shared error base; no Polars, I/O or frame types enter this package. tzdata is
+# here for the same reason pqx-frame
 # declares it -- zoneinfo has no database of its own on Windows, and the `zone`
 # calendar mode is unusable without one.
 dependencies = [
+    "pqx-common",
     "pydantic>=2.13.5",
     "tzdata>=2026.3",
 ]
@@ -17,6 +18,9 @@ dependencies = [
 dev = [
     "pytest>=8,<9",
 ]
+
+[tool.uv.sources]
+pqx-common = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

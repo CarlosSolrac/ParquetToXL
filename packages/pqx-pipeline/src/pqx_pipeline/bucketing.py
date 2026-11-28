@@ -41,6 +41,7 @@ from pqx_calendar.decoding import decode_cell
 from pqx_calendar.errors import DateDecodeError
 from pqx_calendar.periods import UNDATED, Bucket, PeriodKey, order_buckets, period_key, require_base_period_supported
 from pqx_calendar.points import CalendarPoint
+from pqx_common.errors import PqxError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -59,7 +60,7 @@ _REPRESENTATIVE_COLUMN: Final[str] = "__pqx_bucket_representative"
 plausibly carries, and checked against the real columns rather than assumed to be free."""
 
 
-class BucketingError(Exception):
+class BucketingError(PqxError):
     """A source's rows could not be put into buckets."""
 
 
