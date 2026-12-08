@@ -98,7 +98,17 @@ def _source_rows(report: RunReport) -> list[tuple[str, ...]]:
 
 def _workbook_rows(report: RunReport) -> list[tuple[str, ...]]:
     """Return the Workbooks table's rows, in output order."""
-    return [(workbook.filename, str(workbook.sheets), f"{workbook.rows:,}", f"{workbook.cells:,}") for workbook in report.workbooks]
+    return [
+        (
+            workbook.filename,
+            str(workbook.sheets),
+            f"{workbook.rows:,}",
+            f"{workbook.cells:,}",
+            "-" if workbook.file_bytes is None else f"{workbook.file_bytes:,}",
+            "-" if workbook.uncompressed_bytes is None else f"{workbook.uncompressed_bytes:,}",
+        )
+        for workbook in report.workbooks
+    ]
 
 
 def _failure_rows(failed: tuple[FragmentReport, ...]) -> list[tuple[str, ...]]:
@@ -149,7 +159,7 @@ def render_markdown(report: RunReport) -> str:
     lines += ["## Sources", ""]
     lines += _markdown_table(("Source", "Rows", "Fragments", "Rebuilt because", "Verified"), _source_rows(report))
     lines += ["## Workbooks", ""]
-    lines += _markdown_table(("Workbook", "Sheets", "Rows", "Cells"), _workbook_rows(report))
+    lines += _markdown_table(("Workbook", "Sheets", "Rows", "Cells", "File bytes", "Uncompressed bytes"), _workbook_rows(report))
     lines += [f"**Total** {report.total_rows:,} rows in {report.total_cells:,} cells across {len(report.workbooks)} workbook(s).", ""]
     if report.deleted:
         lines += ["## Removed by reconciliation", "", *[f"- `{name}`" for name in report.deleted], ""]
@@ -210,7 +220,7 @@ def render_html(report: RunReport) -> str:
     parts.append("<h2>Sources</h2>")
     parts.append(_html_table(("Source", "Rows", "Fragments", "Rebuilt because", "Verified"), _source_rows(report)))
     parts.append("<h2>Workbooks</h2>")
-    parts.append(_html_table(("Workbook", "Sheets", "Rows", "Cells"), _workbook_rows(report)))
+    parts.append(_html_table(("Workbook", "Sheets", "Rows", "Cells", "File bytes", "Uncompressed bytes"), _workbook_rows(report)))
     parts.append(f"<p><strong>Total</strong> {report.total_rows:,} rows in {report.total_cells:,} cells across {len(report.workbooks)} workbook(s).</p>")
     if report.deleted:
         parts.append("<h2>Removed by reconciliation</h2><ul>" + "".join(f"<li><code>{escape(name)}</code></li>" for name in report.deleted) + "</ul>")

@@ -222,7 +222,8 @@ def _merged(groups: Sequence[_Group], capacity: int) -> list[_Group]:
     def flush() -> None:
         """Emit the accumulated run, if any, as one group spanning all of it."""
         if run:
-            merged.append(_Group(CoverageSpan(run[0].coverage.first, run[-1].coverage.last), sum(entry.rows for entry in run)))
+            # `over`, not the run's own endpoints: under descending order the run is held newest first.
+            merged.append(_Group(CoverageSpan.over(key for entry in run for key in (entry.coverage.first, entry.coverage.last)), sum(entry.rows for entry in run)))
             run.clear()
 
     group: _Group

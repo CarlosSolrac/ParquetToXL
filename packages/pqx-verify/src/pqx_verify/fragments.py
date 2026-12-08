@@ -227,7 +227,12 @@ def _reassembly(source: SourceFragments) -> Verdict | None:
         return None
     if not source.fragments:
         return Verdict(DIGEST_MISMATCH, f"source {source.source_alias!r} lists no fragments, so nothing can add up to it", expected_digest=source.expected_whole.digest_hex)
-    combined: BinaryAggregateHashedDataframe = DataFrameHasherBinaryAggregateHash.combine([fragment.expected for fragment in source.fragments])
+    combined: BinaryAggregateHashedDataframe
+    try:
+        combined = DataFrameHasherBinaryAggregateHash.combine([fragment.expected for fragment in source.fragments])
+    except ValueError as error:
+        # A manifest whose own records disagree on hasher, version or scope is a verdict, like every other judgement here.
+        return Verdict(UNSUPPORTED_HASHER, f"the fragments of source {source.source_alias!r} cannot be added together: {error}", expected_digest=source.expected_whole.digest_hex)
     if combined.digest_hex != source.expected_whole.digest_hex or combined.row_digest_hex != source.expected_whole.row_digest_hex:
         return Verdict(
             DIGEST_MISMATCH,

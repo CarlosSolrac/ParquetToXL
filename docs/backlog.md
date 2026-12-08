@@ -1,7 +1,7 @@
 # Backlog — what is left, and what has already been decided about it
 
-As of 2026-09-16. Every phase of `docs/export-pipeline-spec.md` is built: 1,725 tests over 3,263
-statements at 100% statement and branch coverage, CI green on `main`.
+As of 2026-11-28. Every phase of `docs/export-pipeline-spec.md` is built. The latest full local
+verification passed 1,741 tests over 3,317 statements at 100% statement and branch coverage.
 
 Items 1–8 are not defects. Each is either a deliberate debt with a recorded reason, a decision
 nobody has made yet, or a gate that needs infrastructure. Item 9 is the exception: defects found by
@@ -36,23 +36,17 @@ into, which is now settled.
 
 ---
 
-## 2. `balanced` planning is not wired into a run — blocked on two decisions, not on code
+## 2. `balanced` planning — wired into a run; the cell ceiling (item 3) is not
 
-`plan_balanced_sheets` and `minimum_balanced_workbooks` exist in `pqx_plan.partition` and are
-tested. `run_profile` refuses a `balanced` profile by name (`"which is planned but not yet wired
-into a run"`), which `pqx` turns into a per-profile exit 3.
+Both `balance_across: worksheets` and `workbooks` now run. `plan_profile` branches on the
+algorithm: `worksheets` cuts each source into `minimum_sheets(rows, R_s)` even sheets and packs them
+sequentially; `workbooks` uses `allocate_balanced_workbooks`, which gives workbook `k` the `k`-th
+contiguous share of every source. `observe_sources` orders each source globally by its sheet `sort`
+(`sort_arrangement`) with no date.
 
-**What is missing is not implementation.** `balanced` consults no date, so:
-
-- **Naming.** `naming.worksheet` and `naming.workbook` can reference `{period_label}`, which does
-  not exist for balanced output. Options: refuse a template using `{period_label}` under `balanced`
-  at configuration validation (cheap, explicit, and `pqx_plan.semantics` is already the place for
-  it); or substitute a fixed token. The first is recommended — a silent substitution makes two
-  profiles produce identically named workbooks from different data.
-- **Ordering under fan-in.** `order_profile_sheets` orders "period first, then source". With no
-  period, source order is all that is left. Confirm that is intended before relying on it.
-
-Answer both, then the wiring itself is a branch in `_plan_profile`.
+Decided: balanced sheets render `{period_label}` as `Data` (no refusal, no new token), and fan-in
+order is source then slice. Several sheets from one source share a name, so a balanced profile needs
+`sheet_collision: suffix` or a template with `{sheet_index}`; `error` refuses it, per profile.
 
 ---
 
@@ -111,6 +105,18 @@ for most sources.
 Parquet round-trips every dtype ToExcel emits, preserves row order, preserves the digest of each
 positional slice, and `DataFrameHasherBinaryAggregateHash.combine` lets `expected_whole` be taken
 over chunks so the whole frame is never resident for it. Those tests stand on their own.
+
+---
+
+## Workbook uncompressed-size target — selected, not enforced
+
+Step 1 of enforcing it is built: `pqx_excel.size` prices a sheet in bytes from per-column statistics
+(`docs/decisions/2026-12-07-workbook-byte-model.md`). Planning still does not use it.
+
+The user selected **3 GiB (3,221,225,472 bytes) of uncompressed ZIP member data per workbook**
+as the target for Excel on a 16 GiB computer. Reports record the actual uncompressed bytes after
+writing, but planning does not use this target and no warning or limit is enforced. It remains
+unvalidated as a 16 GiB safety guarantee; see `docs/decisions/2026-12-04-excel-open-memory.md`.
 
 ---
 
@@ -207,9 +213,9 @@ bug, not a design preference. **Confirmed** means the code was read and the clai
 `533c281`; **unconfirmed** means one audit's probe or reading found it and nobody has reproduced it
 since. Each fix needs a failing test first.
 
-### 9.1 Data refusals crash `pqx` and skip the remaining profiles — confirmed
+### 9.1 Data refusals crash `pqx` and skip the remaining profiles — fixed
 
-The per-profile boundary at `pqx_pipeline/cli.py:461` catches
+The original per-profile boundary at `pqx_pipeline/cli.py:461` caught
 `(OwnershipError, StagingError, NotImplementedError, ValueError)`. Eight project exceptions derive
 directly from `Exception`, so `IngestError`, `BucketingError`, `CalendarError` (and
 `DateDecodeError`), `CapacityError`, and `PortableNameError` escape `main`: no refusal is printed,
@@ -221,30 +227,38 @@ Reproduced three ways: the Claude audit (a `20251399` value under `YYYYMMDD`), t
 probe (an unreadable Parquet source), and `e2e/RESULTS.json`, whose `null_dates_refused` case exits
 `-1` with `"escaped": "BucketingError: ..."`.
 
-The audits agree on the fix: one project base exception that every package's root subclasses,
-caught once per profile, so the catch no longer includes bare `ValueError` (which today also turns
+The audits agreed on the fix: one project base exception that every package's root subclasses,
+caught once per profile, so the catch no longer includes bare `ValueError` (which also turned
 programming errors into exit 3 without a traceback).
 
-### 9.2 The lease TTL can never expire a run, and every report says `0s` — confirmed
+**Fixed:** `pqx_common.PqxError` is the shared base for all eight package roots, and the CLI catches
+it once per profile while preserving the explicit `NotImplementedError` refusal for balanced
+planning. Bare `ValueError` is no longer caught. A CLI regression test proves an unreadable Parquet
+source refuses its own profile and the next valid profile still publishes.
 
-`RunInstants.at` (`pqx_pipeline/run.py:128`) sets `started`, `described`, `exported`, and
-`finished` to one moment, and the CLI builds the run's instants that way (`cli.py:182`). The lease
-is acquired at `instants.started` (`run.py:692`) and checked at `instants.exported` (`run.py:697`),
-the same instant, so the expiry guard (`pqx_staging/lease.py:179`) cannot fire from a real run,
-although `lease.py:36–39` calls the TTL "a ceiling on run length". Report durations are always
-zero.
+### 9.2 The lease TTL can never expire a run, and every report says `0s` — fixed
 
-Fix direction: inject a clock (`Callable[[], datetime]`) instead of precomputed instants; tests
-pass a stepping fake.
+The CLI now injects a clock and samples it at run start, after staging for the shared sidecar
+timestamp, immediately before the lease-expiry check, and at run completion. A long run can now
+exceed the lease TTL and is refused before reconciliation; reports record elapsed time instead of
+always saying `0s`. `now=` still pins the clock for deterministic callers.
 
-### 9.3 `config_path` records the output directory — confirmed
+Regression tests use a stepping clock to prove both non-zero report duration and refusal when the
+lease expires during a run.
 
-`run.py:493` and `run.py:619` pass `config_path=str(config.output_directory)`. The field is
-documented as "where the configuration was read from" (`pqx_plan/manifest.py:161`), and
-`Invocation.config_path` (`cli.py:130`) is never passed to `run_profile`. Every published manifest
-and report records the wrong path.
+### 9.3 `config_path` records the output directory — fixed
 
-### 9.4 Descending greedy partitioning raises `CoverageError` — unconfirmed
+`Invocation.config_path` now reaches `run_profile`, and the published manifest and report record
+the file path that was actually loaded. Direct runs with in-memory configurations record
+`<in-memory>` rather than incorrectly claiming the output directory is the configuration path.
+
+### 9.4 Descending greedy partitioning raises `CoverageError` — fixed
+
+`_merged` built a merged span from the run's first and last groups, which are newest-first under
+`period_order: descending`, so `CoverageSpan` refused it as running backwards. It now takes the
+enclosing span with `CoverageSpan.over`, so ranges name the earlier endpoint first as
+`docs/partitioning-spec.md:400–401` requires. Regression test:
+`test_a_greedy_merge_under_descending_order_names_the_earlier_endpoint_first`.
 
 `pqx_plan/partition.py:225` takes a group's coverage from the first and last groups' positional
 endpoints, but the input can already be descending (`partition.py:303–308`). The second audit's
@@ -253,7 +267,11 @@ raised `CoverageError`. `docs/partitioning-spec.md:400–401` requires the earli
 regardless of sheet order. The e2e `by_month_descending` case passes, so the failure needs the
 greedy grouping, not descending order alone.
 
-### 9.5 A manifest mixing hasher versions raises instead of returning a verdict — unconfirmed
+### 9.5 A manifest mixing hasher versions raises instead of returning a verdict — fixed
+
+`_reassembly` now catches the `ValueError` `combine` raises for records that disagree on hasher,
+version or scope and returns an `unsupported-hasher` verdict, like every other judgement about a
+manifest. Regression test: `test_a_manifest_mixing_hasher_versions_returns_a_verdict_rather_than_raising`.
 
 `pqx_verify/fragments.py:142–146` returns `unsupported-hasher` for an unsupported fragment, but
 `_reassembly` (`fragments.py:230`) then calls `combine`, whose mixed-version refusal escapes as
@@ -261,14 +279,14 @@ greedy grouping, not descending order alone.
 versions 1 and 99. `docs/export-pipeline-spec.md:440–443` describes verification outcomes as
 verdicts, so an internally inconsistent manifest should produce one.
 
-### 9.6 Selection reads the sidecar beside the source, not from the configured directory — unconfirmed
+### 9.6 Selection reads the sidecar beside the source, not from the configured directory — fixed
 
-`run.py:551` passes only the original source path to `sidecar_stale`, so `staleness.py:145` reads
-the sidecar beside the source. Writing honours `sidecar_directory_for(config)` (`run.py:276–285`,
-`run.py:611`). With a configured sidecar directory, selection would read a different (or missing)
-sidecar than the one written, contradicting `docs/decisions/2026-09-15-phases-e-h.md:53–69`. Found
-by reading the code only; an acceptance case that writes and then selects with a configured
-directory would settle it.
+`select_profile` now passes the configured sidecar directory to `sidecar_stale`; source mtime
+continues to come from the original source. A CLI acceptance test runs once with a configured
+directory, then proves the next unchanged run finds the sidecar and does no work.
+
+The clock and path-provenance choices are recorded in
+`docs/decisions/2026-11-28-run-clock-and-path-provenance.md`.
 
 ---
 

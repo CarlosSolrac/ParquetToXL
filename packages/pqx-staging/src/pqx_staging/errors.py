@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from pqx_common.errors import PqxError
 
-class StagingError(Exception):
+
+class StagingError(PqxError):
     """Base class for every refusal this package makes."""
 
 

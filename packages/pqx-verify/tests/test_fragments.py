@@ -306,6 +306,22 @@ def test_a_conversion_from_another_version_is_refused_rather_than_compared(tmp_p
     assert verdict.fragments[0].kind == "unsupported-conversion"
 
 
+def test_a_manifest_mixing_hasher_versions_returns_a_verdict_rather_than_raising(tmp_path: Path) -> None:
+    # The per-fragment check refuses the skewed fragment, and the reassembly sum must not then
+    # escape as the ValueError combine raises for records that are not terms in one sum.
+    destination: UPath = ZPath(str(tmp_path))
+    frames: list[pl.DataFrame] = [_source_frame(6), _source_frame(6, offset=6)]
+    sheets: list[tuple[str, pl.DataFrame]] = [("sales p01", frames[0]), ("sales p02", frames[1])]
+    _write(destination, "book_001.xlsx", sheets)
+    fragments: list[Fragment] = [_fragment("book_001.xlsx", name, "sales", frame) for name, frame in sheets]
+    fragments[1] = fragments[1].model_copy(update={"expected": fragments[1].expected.model_copy(update={"version": 99})})
+    verdict: SourceVerdict = verify_source(destination, _source("sales", frames, fragments), _schema(frames[0]))
+    assert not verdict.valid
+    assert verdict.fragments[1].kind == "unsupported-hasher"
+    assert verdict.reassembly is not None
+    assert verdict.reassembly.kind == "unsupported-hasher"
+
+
 @pytest.mark.parametrize("max_workers", [1, 2, 4])
 def test_the_verdict_does_not_depend_on_the_thread_count(tmp_path: Path, max_workers: int) -> None:
     # Parallelism lives across fragments because a fastexcel handle raises Already borrowed when

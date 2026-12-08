@@ -26,14 +26,15 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from pqx_common.errors import PqxError
 from pqx_common.paths import ZPath
-from pqx_plan.allocate import AllocatedWorkbook, allocate_workbooks, order_profile_sheets
-from pqx_plan.capacity import SourceShape, fits_one_workbook
-from pqx_plan.config import CalendarPartitioning, ExportConfig, Partitioning, ProfileSettings, SheetSettings
+from pqx_plan.allocate import AllocatedWorkbook, allocate_balanced_workbooks, allocate_workbooks, order_profile_sheets
+from pqx_plan.capacity import SourceShape, fits_one_workbook, minimum_sheets, sheet_capacity
+from pqx_plan.config import BalancedPartitioning, CalendarPartitioning, ExportConfig, Partitioning, ProfileSettings, SheetSettings
 from pqx_plan.fingerprint import resolved_config_hash
 from pqx_plan.manifest import RunManifest, SourceFragments
 from pqx_plan.naming import NamedWorkbook, name_workbooks
-from pqx_plan.partition import PlannedSheet, plan_calendar_sheets
+from pqx_plan.partition import PlannedSheet, plan_balanced_sheets, plan_calendar_sheets
 from pqx_plan.receipt import RunReceipt, SourceStamp
 from pqx_report.model import FragmentReport, Outcome, RunReport, SourceReport, WorkbookReport
 from pqx_report.render import REPORT_SUFFIXES, render_html, render_json, render_markdown, report_filename
@@ -44,14 +45,14 @@ from pqx_staging.scratch import DEFAULT_OUTPUT_ALLOWANCE, require_free_space, re
 from pqx_staging.transfer import copy_file, delete_names, list_names, publish_files
 from pqx_verify.fragments import ManifestVerdict, verify_manifest
 
-from pqx_pipeline.bucketing import bucket_arrangement
+from pqx_pipeline.bucketing import bucket_arrangement, sort_arrangement
 from pqx_pipeline.ingest import Observation, build_sidecar, observe, read_parquet
 from pqx_pipeline.locations import REPORTS_DIRECTORY, keep_set, manifest_path, receipt_path
 from pqx_pipeline.staleness import ProfileStaleness, SourceStaleness, excel_stale, read_receipt, sidecar_stale
 from pqx_pipeline.write import WrittenWorkbook, write_profile
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     import polars as pl
     from pqx_calendar.columns import DateColumn
@@ -83,7 +84,7 @@ PLANNER_VERSION: str = "1"
 current, which is why the receipt records it and selection compares it."""
 
 
-class OwnershipError(Exception):
+class OwnershipError(PqxError):
     """The output directory does not belong to this configuration and profile.
 
     Deletion is refused when this fires, so an unexpected receipt -- or none at all where files
@@ -126,7 +127,7 @@ class RunInstants:
 
     @classmethod
     def at(cls, moment: dt.datetime) -> RunInstants:
-        """Return instants that all name one moment, for a run short enough not to care."""
+        """Return instants pinned to one moment for a deterministic or in-memory run."""
         return cls(started=moment, described=moment, exported=moment, finished=moment)
 
 
@@ -200,10 +201,15 @@ def plan_profile(profile: ProfileSettings, observations: Mapping[str, Observatio
         # workbook that happens to hold one sheet.
         for position, sheet in enumerate(profile.sheets):
             per_source.append((position, (PlannedSheet(source_alias=sheet.source, kind="single", rows=observations[sheet.source].shape.rows),)))
+    elif isinstance(partitioning, BalancedPartitioning) and partitioning.balance_across == "workbooks":
+        # Slice k of every source goes to workbook k, so this is not sequential packing and the
+        # workbooks are built directly rather than allocated.
+        return name_workbooks(allocate_balanced_workbooks(shapes, profile.limits), profile.naming, profile=profile.name, stems={alias: seen.shape.stem for alias, seen in observations.items()})
+    elif isinstance(partitioning, BalancedPartitioning):
+        for position, sheet in enumerate(profile.sheets):
+            shape: SourceShape = observations[sheet.source].shape
+            per_source.append((position, plan_balanced_sheets(shape, minimum_sheets(shape.rows, sheet_capacity(shape, profile.limits)))))
     else:
-        if not isinstance(partitioning, CalendarPartitioning):
-            message: str = f"profile {profile.name!r} uses 'balanced', which is planned but not yet wired into a run"
-            raise NotImplementedError(message)
         for position, sheet in enumerate(profile.sheets):
             per_source.append((position, plan_calendar_sheets(observations[sheet.source].shape, counts[sheet.source], partitioning, profile.limits)))
 
@@ -260,13 +266,18 @@ def observe_sources(
         sidecars[sheet.source] = sidecar_path(original if directory is None else directory / original.name)
 
         bucket_counts: dict[Bucket, int] = {}
-        if isinstance(profile.partitioning, CalendarPartitioning) and sheet.partition_column is not None:
-            column: DateColumn = config.sources[sheet.source].date_columns[sheet.partition_column]
+        if isinstance(profile.partitioning, BalancedPartitioning):
+            # No date is consulted: the whole source is ordered by the sheet's sort and cut evenly.
+            converted = converted[sort_arrangement(frame, sheet.sort)]
+        else:
+            partition_column: str | None = sheet.partition_column
+            assert partition_column is not None, "semantics require a partition_column under a calendar algorithm"  # noqa: S101
+            column: DateColumn = config.sources[sheet.source].date_columns[partition_column]
             # Decided over the frame as read and applied to the converted one. Conversion is a
             # per-value cast and cannot reorder rows, but it does change what some of them sort
             # like -- see bucket_arrangement -- so the source's own values choose the order.
             order: pl.Series
-            order, bucket_counts = bucket_arrangement(frame, column, profile.partitioning, column_name=sheet.partition_column, sort=sheet.sort)
+            order, bucket_counts = bucket_arrangement(frame, column, profile.partitioning, column_name=partition_column, sort=sheet.sort)
             converted = converted[order]
         counts[sheet.source] = bucket_counts
         observations[sheet.source] = observe(sheet.source, converted, original_path=original, metadata=metadata)
@@ -295,16 +306,28 @@ class Produced:
         named: The workbooks the planner chose, every name already rendered.
         written: The workbooks actually written into scratch. Empty when only planning.
         sources: The manifest entries the write produced. Empty when only planning.
+        described_utc: The shared timestamp stored in the sidecars.
     """
 
     observations: dict[str, Observation]
     sidecars: dict[str, UPath]
     named: tuple[NamedWorkbook, ...]
+    described_utc: dt.datetime
     written: tuple[WrittenWorkbook, ...] = ()
     sources: tuple[SourceFragments, ...] = ()
 
 
-def _produce(config: ExportConfig, profile: ProfileSettings, scratch: UPath, *, instants: RunInstants, sidecars_into: UPath | None, write: bool, output_allowance: int) -> Produced:
+def _produce(
+    config: ExportConfig,
+    profile: ProfileSettings,
+    scratch: UPath,
+    *,
+    instants: RunInstants,
+    sidecars_into: UPath | None,
+    write: bool,
+    output_allowance: int,
+    clock: Callable[[], dt.datetime] | None = None,
+) -> Produced:
     """Stage, describe, arrange, plan and optionally write one profile, entirely inside ``scratch``.
 
     The shared body of a run and of a preview. ``plan`` and ``write`` are only worth offering if
@@ -321,6 +344,7 @@ def _produce(config: ExportConfig, profile: ProfileSettings, scratch: UPath, *, 
         write: Whether to write the workbooks. ``False`` stops after planning, which is what makes
             a plan cost one read of each source rather than a whole export.
         output_allowance: Bytes to leave free for the workbooks, over and above the sources.
+        clock: Injected source for the shared sidecar timestamp, sampled after staging.
 
     Returns:
         What was produced. ``written`` and ``sources`` are empty unless ``write``.
@@ -329,13 +353,15 @@ def _produce(config: ExportConfig, profile: ProfileSettings, scratch: UPath, *, 
     require_free_space(scratch, required_bytes(list(originals.values()), output_allowance=output_allowance))
     staged: dict[str, UPath] = {alias: copy_file(original, scratch / original.name) for alias, original in originals.items()}
 
+    described: dt.datetime = instants.described if clock is None else clock()
+    produced_instants: RunInstants = RunInstants(started=instants.started, described=described, exported=instants.exported, finished=instants.finished)
     observations: dict[str, Observation]
     counts: dict[str, dict[Bucket, int]]
     sidecars: dict[str, UPath]
-    observations, counts, sidecars = observe_sources(profile, config, staged, instants, sidecar_directory=sidecars_into)
+    observations, counts, sidecars = observe_sources(profile, config, staged, produced_instants, sidecar_directory=sidecars_into)
     named: tuple[NamedWorkbook, ...] = plan_profile(profile, observations, counts)
     if not write:
-        return Produced(observations=observations, sidecars=sidecars, named=named)
+        return Produced(observations=observations, sidecars=sidecars, named=named, described_utc=described)
 
     written: tuple[WrittenWorkbook, ...]
     sources: tuple[SourceFragments, ...]
@@ -346,7 +372,7 @@ def _produce(config: ExportConfig, profile: ProfileSettings, scratch: UPath, *, 
     path: UPath
     for path in staged.values():
         path.unlink(missing_ok=True)
-    return Produced(observations=observations, sidecars=sidecars, named=named, written=written, sources=sources)
+    return Produced(observations=observations, sidecars=sidecars, named=named, written=written, sources=sources, described_utc=described)
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,6 +462,7 @@ def describe_sources(config: ExportConfig, profile: ProfileSettings, *, run_id: 
 def _report(
     profile: ProfileSettings,
     config: ExportConfig,
+    config_path: str,
     staleness: ProfileStaleness,
     instants: RunInstants,
     *,
@@ -490,12 +517,12 @@ def _report(
         started_utc=instants.started,
         finished_utc=instants.finished,
         config_id=config.config_id,
-        config_path=str(config.output_directory),
+        config_path=config_path,
         destination=str(destination),
         planner_version=PLANNER_VERSION,
         resolved_config_hash=config_hash,
         sources=tuple(source_reports),
-        workbooks=tuple(WorkbookReport(filename=book.filename, sheets=book.sheets, rows=book.rows, cells=book.cells) for book in written),
+        workbooks=tuple(WorkbookReport(filename=book.filename, sheets=book.sheets, rows=book.rows, cells=book.cells, file_bytes=book.file_bytes, uncompressed_bytes=book.uncompressed_bytes) for book in written),
         deleted=tuple(deleted),
         failure=failure,
         notes=tuple(notes),
@@ -548,7 +575,7 @@ def select_profile(config: ExportConfig, profile: ProfileSettings, destination: 
         if sheet.source in seen:
             continue
         seen.add(sheet.source)
-        sources.append(sidecar_stale(sheet.source, ZPath(config.sources[sheet.source].path)))
+        sources.append(sidecar_stale(sheet.source, ZPath(config.sources[sheet.source].path), sidecar_directory=sidecar_directory_for(config)))
     return excel_stale(
         profile.name,
         sources,
@@ -560,7 +587,16 @@ def select_profile(config: ExportConfig, profile: ProfileSettings, destination: 
     )
 
 
-def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, instants: RunInstants, options: RunOptions | None = None) -> RunOutcome:
+def run_profile(
+    config: ExportConfig,
+    profile: ProfileSettings,
+    *,
+    run_id: str,
+    instants: RunInstants,
+    config_path: UPath | None = None,
+    clock: Callable[[], dt.datetime] | None = None,
+    options: RunOptions | None = None,
+) -> RunOutcome:
     """Run one profile end to end, publishing only a verified export.
 
     Args:
@@ -568,6 +604,8 @@ def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, 
         profile: The profile to run.
         run_id: Identifies this run. Used as a scratch path segment and recorded everywhere.
         instants: The four instants this run stamps.
+        config_path: Where the configuration was read from. Omit only for an in-memory configuration.
+        clock: Injected source of lifecycle timestamps. Omit to use ``instants`` unchanged.
         options: The switches it was invoked with.
 
     Returns:
@@ -582,21 +620,30 @@ def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, 
     chosen: RunOptions = options or RunOptions()
     destination: UPath = ZPath(config.output_directory) / profile.output_subdirectory
     config_hash: str = resolved_config_hash(config)
+    recorded_config_path: str = "<in-memory>" if config_path is None else str(config_path)
+    started: dt.datetime = instants.started if clock is None else clock()
     staleness: ProfileStaleness = select_profile(config, profile, destination, forced=chosen.force)
 
     if not staleness.stale:
+        finished: dt.datetime = instants.finished if clock is None else clock()
+        report_instants: RunInstants = RunInstants(started=started, described=instants.described, exported=instants.exported, finished=finished)
         return RunOutcome(
-            report=_report(profile, config, staleness, instants, run_id=run_id, destination=destination, outcome="published", config_hash=config_hash, notes=("nothing was stale; no work was done",)),
+            report=_report(
+                profile, config, recorded_config_path, staleness, report_instants, run_id=run_id, destination=destination, outcome="published", config_hash=config_hash, notes=("nothing was stale; no work was done",)
+            ),
             staleness=staleness,
         )
     check_ownership(destination, profile.name, config.config_id)
     if chosen.dry_run:
+        finished = instants.finished if clock is None else clock()
+        report_instants = RunInstants(started=started, described=instants.described, exported=instants.exported, finished=finished)
         return RunOutcome(
             report=_report(
                 profile,
                 config,
+                recorded_config_path,
                 staleness,
-                instants,
+                report_instants,
                 run_id=run_id,
                 destination=destination,
                 outcome="published",
@@ -608,7 +655,19 @@ def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, 
 
     scratch: UPath
     with scratch_directory(run_id, root=chosen.scratch_root, keep=chosen.keep_scratch) as scratch:
-        produced: Produced = _produce(config, profile, scratch, instants=instants, sidecars_into=sidecar_directory_for(config), write=True, output_allowance=chosen.output_allowance)
+        run_instants: RunInstants = RunInstants(started=started, described=instants.described, exported=instants.exported, finished=instants.finished)
+        produced: Produced = _produce(
+            config,
+            profile,
+            scratch,
+            instants=run_instants,
+            sidecars_into=sidecar_directory_for(config),
+            write=True,
+            output_allowance=chosen.output_allowance,
+            clock=clock,
+        )
+        described: dt.datetime = produced.described_utc
+        run_instants = RunInstants(started=started, described=described, exported=instants.exported, finished=instants.finished)
         observations: Mapping[str, Observation] = produced.observations
         sidecars: Mapping[str, UPath] = produced.sidecars
         written: tuple[WrittenWorkbook, ...] = produced.written
@@ -616,12 +675,12 @@ def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, 
 
         manifest: RunManifest = RunManifest(
             run_id=run_id,
-            config_path=str(config.output_directory),
+            config_path=recorded_config_path,
             profile=profile.name,
             planner_version=PLANNER_VERSION,
             resolved_config=config,
             output_directory=str(destination),
-            started_utc=instants.started,
+            started_utc=started,
             sources=list(sources),
             workbooks=[book.filename for book in written],
             sidecars=[path.name for path in sidecars.values()],
@@ -631,11 +690,14 @@ def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, 
 
         if not verdict.valid:
             failed: str = "; ".join(entry.detail for entry in verdict.failures[:3]) or "a source did not reassemble"
+            finished = instants.finished if clock is None else clock()
+            report_instants = RunInstants(started=started, described=described, exported=instants.exported, finished=finished)
             report: RunReport = _report(
                 profile,
                 config,
+                recorded_config_path,
                 staleness,
-                instants,
+                report_instants,
                 run_id=run_id,
                 destination=destination,
                 outcome="verification-failed",
@@ -651,12 +713,16 @@ def run_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: str, 
 
         published: tuple[str, ...]
         deleted: tuple[str, ...]
-        published, deleted = _publish(config, profile, destination, manifest, written, sidecars, run_id=run_id, instants=instants)
+        exported: dt.datetime
+        published, deleted, exported = _publish(config, profile, destination, manifest, written, sidecars, run_id=run_id, instants=run_instants, clock=clock)
+        finished = instants.finished if clock is None else clock()
+        report_instants = RunInstants(started=started, described=described, exported=exported, finished=finished)
         report = _report(
             profile,
             config,
+            recorded_config_path,
             staleness,
-            instants,
+            report_instants,
             run_id=run_id,
             destination=destination,
             outcome="published",
@@ -681,7 +747,8 @@ def _publish(
     *,
     run_id: str,
     instants: RunInstants,
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    clock: Callable[[], dt.datetime] | None,
+) -> tuple[tuple[str, ...], tuple[str, ...], dt.datetime]:
     """Publish a verified export in the order the order matters, and return what went where.
 
     Ownership check (already done), acquire lease, sidecars, workbooks, reconcile delete, manifest,
@@ -694,7 +761,8 @@ def _publish(
         published: list[str] = list(publish_files([(path, path.name) for path in sidecars.values()], destination))
         published.extend(publish_files([(book.path, book.filename) for book in written], destination))
 
-        require_lease(destination, profile.name, run_id=run_id, now=instants.exported)
+        exported: dt.datetime = instants.exported if clock is None else clock()
+        require_lease(destination, profile.name, run_id=run_id, now=exported)
         keep: frozenset[str] = keep_set(profile.name, workbooks=tuple(manifest.workbooks), sidecars=tuple(manifest.sidecars))
         deleted: tuple[str, ...] = delete_names(destination, [name for name in list_names(destination) if name not in keep])
 
@@ -704,7 +772,7 @@ def _publish(
         receipt: RunReceipt = RunReceipt(
             config_id=config.config_id,
             profile=profile.name,
-            excel_created_utc=instants.exported,
+            excel_created_utc=exported,
             config_modified_utc=config.config_modified_utc,
             resolved_config_hash=resolved_config_hash(config),
             planner_version=PLANNER_VERSION,
@@ -712,7 +780,7 @@ def _publish(
         )
         receipt_path(destination, profile.name).write_text(receipt.model_dump_json(indent=2) + "\n", encoding="utf-8")
         published.append(receipt_path(destination, profile.name).name)
-        return tuple(published), deleted
+        return tuple(published), deleted, exported
     finally:
         release_lease(destination, profile.name, run_id=run_id)
 

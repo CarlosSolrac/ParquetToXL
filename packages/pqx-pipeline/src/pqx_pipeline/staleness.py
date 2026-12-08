@@ -117,7 +117,7 @@ class ProfileStaleness:
         return tuple(seen)
 
 
-def sidecar_stale(alias: str, source_path: UPath, *, store: str = "json") -> SourceStaleness:
+def sidecar_stale(alias: str, source_path: UPath, *, sidecar_directory: UPath | None = None, store: str = "json") -> SourceStaleness:
     """Decide whether one source needs re-describing, without opening it.
 
     Four conditions, and the last two are version drift rather than change. A bump to
@@ -130,6 +130,7 @@ def sidecar_stale(alias: str, source_path: UPath, *, store: str = "json") -> Sou
     Args:
         alias: The source alias, for the verdict.
         source_path: The **original** source location, not a scratch copy.
+        sidecar_directory: Where sidecars are stored, or ``None`` when they are beside the source.
         store: Identifier of the sidecar store to read through.
 
     Returns:
@@ -140,9 +141,10 @@ def sidecar_stale(alias: str, source_path: UPath, *, store: str = "json") -> Sou
         FileNotFoundError: The source is not there.
     """
     modified: dt.datetime = dt.datetime.fromtimestamp(source_path.stat().st_mtime, tz=dt.UTC)
+    sidecar_source: UPath = source_path if sidecar_directory is None else sidecar_directory / source_path.name
     document: SidecarDocument | None = None
     try:
-        document = get_sidecar_store(store).read(source_path)
+        document = get_sidecar_store(store).read(sidecar_source)
     except (FileNotFoundError, ValueError):
         # Unreadable is treated exactly as missing: a sidecar this build cannot parse describes
         # the source no better than no sidecar at all, and a v2 file after the v3 bump reaches

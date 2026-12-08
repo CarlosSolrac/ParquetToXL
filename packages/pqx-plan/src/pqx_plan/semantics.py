@@ -23,6 +23,7 @@ from typing import Final
 from pqx_calendar.errors import BasePeriodUnsupportedError
 from pqx_calendar.grids import YearSplitMonthsError, validate_year_split_months
 from pqx_calendar.periods import require_base_period_supported
+from pqx_common.errors import PqxError
 
 from pqx_plan.config import CalendarPartitioning, ExportConfig, ProfileSettings, SheetSettings, SortKey, SourceSettings
 
@@ -41,7 +42,7 @@ OVERFLOW_TOKENS: Final[frozenset[str]] = WORKSHEET_TOKENS | {"part_index"}
 """``overflow_worksheet`` additionally names the row fragment within its calendar bucket."""
 
 
-class ConfigSemanticError(Exception):
+class ConfigSemanticError(PqxError):
     """A configuration is structurally valid and does not cohere.
 
     Attributes:

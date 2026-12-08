@@ -165,6 +165,22 @@ def test_the_json_rendering_round_trips() -> None:
     assert RunReport.model_validate(loaded) == report
 
 
+def test_workbook_byte_counts_are_rendered_in_all_formats() -> None:
+    workbook: WorkbookReport = WorkbookReport(filename="a.xlsx", sheets=1, rows=100, cells=1212, file_bytes=12345, uncompressed_bytes=98765)
+    report: RunReport = _report(workbooks=(workbook,))
+    loaded: dict[str, Any] = json.loads(render_json(report))
+    assert loaded["workbooks"][0]["file_bytes"] == 12345
+    assert loaded["workbooks"][0]["uncompressed_bytes"] == 98765
+    assert "| 12,345 | 98,765 |" in render_markdown(report)
+    assert "<td>12,345</td><td>98,765</td>" in render_html(report)
+
+
+def test_older_workbook_reports_show_unknown_byte_counts() -> None:
+    report: RunReport = _report()
+    assert "| - | - |" in render_markdown(report)
+    assert "<td>-</td><td>-</td>" in render_html(report)
+
+
 def test_the_json_rendering_is_indented_and_newline_terminated() -> None:
     text: str = render_json(_report())
     assert text.endswith("\n")

@@ -14,14 +14,15 @@ which may leave capacity unused, and is what preserves meaningful calendar bound
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pqx_calendar.periods import PeriodOrder
 
-from pqx_plan.capacity import CapacityError, sheet_cells
-from pqx_plan.partition import PlannedSheet
+from pqx_plan.capacity import CapacityError, SourceShape, balanced_split, minimum_balanced_workbooks, minimum_sheets, sheet_cells
+from pqx_plan.config import ProfileLimits
+from pqx_plan.partition import PlannedSheet, plan_balanced_sheets
 
-__all__ = ["AllocatedWorkbook", "allocate_workbooks", "order_profile_sheets"]
+__all__ = ["AllocatedWorkbook", "allocate_balanced_workbooks", "allocate_workbooks", "order_profile_sheets"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +95,38 @@ def order_profile_sheets(per_source: Sequence[tuple[int, Sequence[PlannedSheet]]
             ranked.append(((0, sign * year, sign * month, sign * day, position, index), sheet))
     ranked.sort(key=lambda entry: entry[0])
     return tuple(sheet for _, sheet in ranked)
+
+
+def allocate_balanced_workbooks(shapes: Sequence[SourceShape], limits: ProfileLimits) -> tuple[AllocatedWorkbook, ...]:
+    """Spread every source evenly over the fewest workbooks, for ``balance_across: workbooks``.
+
+    Packing is not sequential in this mode: workbook ``k`` holds the ``k``-th contiguous share of
+    every source, so the workbooks come out the same size rather than full-then-short. Each share is
+    then divided into the fewest sheets of at most ``L`` rows -- the documented exception to ``R_s``
+    -- with row counts differing by at most one. A source with fewer rows than workbooks has no
+    share in the later ones; an empty source still gets its header-only sheet, in the first.
+
+    Args:
+        shapes: Every source the profile draws from, in profile order.
+        limits: The profile's ceilings.
+
+    Returns:
+        The workbooks, indexed from one.
+
+    Raises:
+        CapacityError: No workbook count fits the cell budget.
+    """
+    count: int = minimum_balanced_workbooks(shapes, limits)
+    per_workbook: list[list[PlannedSheet]] = [[] for _ in range(count)]
+    shape: SourceShape
+    for shape in shapes:
+        index: int
+        share: int
+        for index, share in enumerate(balanced_split(shape.rows, count)):
+            if share == 0 and not (index == 0 and shape.rows == 0):
+                continue
+            per_workbook[index].extend(plan_balanced_sheets(replace(shape, rows=share), minimum_sheets(share, limits.max_data_rows_per_worksheet)))
+    return tuple(AllocatedWorkbook(index=position + 1, sheets=tuple(sheets)) for position, sheets in enumerate(per_workbook) if sheets)
 
 
 def allocate_workbooks(sheets: Sequence[PlannedSheet], widths: Mapping[str, int], budget: int) -> tuple[AllocatedWorkbook, ...]:

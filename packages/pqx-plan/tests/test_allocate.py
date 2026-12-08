@@ -5,8 +5,9 @@ from __future__ import annotations
 import pytest
 from pqx_calendar.labels import CoverageSpan
 from pqx_calendar.periods import PeriodKey
-from pqx_plan.allocate import AllocatedWorkbook, allocate_workbooks, order_profile_sheets
-from pqx_plan.capacity import CapacityError
+from pqx_plan.allocate import AllocatedWorkbook, allocate_balanced_workbooks, allocate_workbooks, order_profile_sheets
+from pqx_plan.capacity import CapacityError, SourceShape
+from pqx_plan.config import ProfileLimits
 from pqx_plan.partition import PlannedSheet
 
 WIDTHS: dict[str, int] = {"sales": 4, "returns": 2}
@@ -30,6 +31,35 @@ def _undated(alias: str, rows: int) -> PlannedSheet:
 def _balanced(alias: str, rows: int) -> PlannedSheet:
     """A balanced sheet, which covers no calendar."""
     return PlannedSheet(source_alias=alias, kind="period", rows=rows)
+
+
+def _limits(rows: int, cells: int) -> ProfileLimits:
+    """Profile limits with the given sheet and workbook ceilings."""
+    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=cells)
+
+
+def test_balanced_workbooks_take_one_share_of_every_source_each() -> None:
+    shapes: list[SourceShape] = [SourceShape(alias="sales", stem="sales", columns=2, rows=10), SourceShape(alias="returns", stem="returns", columns=2, rows=3)]
+    books: tuple[AllocatedWorkbook, ...] = allocate_balanced_workbooks(shapes, _limits(4, 20))
+    assert [book.index for book in books] == [1, 2]
+    assert [[(sheet.source_alias, sheet.rows) for sheet in book.sheets] for book in books] == [
+        [("sales", 3), ("sales", 2), ("returns", 2)],
+        [("sales", 3), ("sales", 2), ("returns", 1)],
+    ]
+
+
+def test_a_source_with_fewer_rows_than_workbooks_skips_the_later_ones() -> None:
+    shapes: list[SourceShape] = [SourceShape(alias="sales", stem="sales", columns=2, rows=10), SourceShape(alias="returns", stem="returns", columns=2, rows=1)]
+    books: tuple[AllocatedWorkbook, ...] = allocate_balanced_workbooks(shapes, _limits(4, 20))
+    assert [sheet.source_alias for book in books for sheet in book.sheets].count("returns") == 1
+    assert sum(sheet.rows for book in books for sheet in book.sheets) == 11
+
+
+def test_an_empty_source_still_gets_a_header_only_sheet_in_the_first_workbook() -> None:
+    shapes: list[SourceShape] = [SourceShape(alias="sales", stem="sales", columns=2, rows=10), SourceShape(alias="returns", stem="returns", columns=2, rows=0)]
+    books: tuple[AllocatedWorkbook, ...] = allocate_balanced_workbooks(shapes, _limits(4, 20))
+    assert [(sheet.source_alias, sheet.rows) for sheet in books[0].sheets] == [("sales", 3), ("sales", 2), ("returns", 0)]
+    assert all(sheet.source_alias != "returns" for book in books[1:] for sheet in book.sheets)
 
 
 # --------------------------------------------------------------------------------------
