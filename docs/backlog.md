@@ -1,7 +1,7 @@
 # Backlog — what is left, and what has already been decided about it
 
-As of 2026-09-16. Every phase of `docs/export-pipeline-spec.md` is built: 1,725 tests over 3,263
-statements at 100% statement and branch coverage, CI green on `main`.
+As of 2026-11-28. Every phase of `docs/export-pipeline-spec.md` is built. The latest full local
+verification passed 1,741 tests over 3,317 statements at 100% statement and branch coverage.
 
 Items 1–8 are not defects. Each is either a deliberate debt with a recorded reason, a decision
 nobody has made yet, or a gate that needs infrastructure. Item 9 is the exception: defects found by
@@ -111,6 +111,18 @@ for most sources.
 Parquet round-trips every dtype ToExcel emits, preserves row order, preserves the digest of each
 positional slice, and `DataFrameHasherBinaryAggregateHash.combine` lets `expected_whole` be taken
 over chunks so the whole frame is never resident for it. Those tests stand on their own.
+
+---
+
+## Workbook uncompressed-size target — selected, not enforced
+
+Step 1 of enforcing it is built: `pqx_excel.size` prices a sheet in bytes from per-column statistics
+(`docs/decisions/2026-12-07-workbook-byte-model.md`). Planning still does not use it.
+
+The user selected **3 GiB (3,221,225,472 bytes) of uncompressed ZIP member data per workbook**
+as the target for Excel on a 16 GiB computer. Reports record the actual uncompressed bytes after
+writing, but planning does not use this target and no warning or limit is enforced. It remains
+unvalidated as a 16 GiB safety guarantee; see `docs/decisions/2026-12-04-excel-open-memory.md`.
 
 ---
 
@@ -230,26 +242,29 @@ it once per profile while preserving the explicit `NotImplementedError` refusal 
 planning. Bare `ValueError` is no longer caught. A CLI regression test proves an unreadable Parquet
 source refuses its own profile and the next valid profile still publishes.
 
-### 9.2 The lease TTL can never expire a run, and every report says `0s` — confirmed
+### 9.2 The lease TTL can never expire a run, and every report says `0s` — fixed
 
-`RunInstants.at` (`pqx_pipeline/run.py:128`) sets `started`, `described`, `exported`, and
-`finished` to one moment, and the CLI builds the run's instants that way (`cli.py:182`). The lease
-is acquired at `instants.started` (`run.py:692`) and checked at `instants.exported` (`run.py:697`),
-the same instant, so the expiry guard (`pqx_staging/lease.py:179`) cannot fire from a real run,
-although `lease.py:36–39` calls the TTL "a ceiling on run length". Report durations are always
-zero.
+The CLI now injects a clock and samples it at run start, after staging for the shared sidecar
+timestamp, immediately before the lease-expiry check, and at run completion. A long run can now
+exceed the lease TTL and is refused before reconciliation; reports record elapsed time instead of
+always saying `0s`. `now=` still pins the clock for deterministic callers.
 
-Fix direction: inject a clock (`Callable[[], datetime]`) instead of precomputed instants; tests
-pass a stepping fake.
+Regression tests use a stepping clock to prove both non-zero report duration and refusal when the
+lease expires during a run.
 
-### 9.3 `config_path` records the output directory — confirmed
+### 9.3 `config_path` records the output directory — fixed
 
-`run.py:493` and `run.py:619` pass `config_path=str(config.output_directory)`. The field is
-documented as "where the configuration was read from" (`pqx_plan/manifest.py:161`), and
-`Invocation.config_path` (`cli.py:130`) is never passed to `run_profile`. Every published manifest
-and report records the wrong path.
+`Invocation.config_path` now reaches `run_profile`, and the published manifest and report record
+the file path that was actually loaded. Direct runs with in-memory configurations record
+`<in-memory>` rather than incorrectly claiming the output directory is the configuration path.
 
-### 9.4 Descending greedy partitioning raises `CoverageError` — unconfirmed
+### 9.4 Descending greedy partitioning raises `CoverageError` — fixed
+
+`_merged` built a merged span from the run's first and last groups, which are newest-first under
+`period_order: descending`, so `CoverageSpan` refused it as running backwards. It now takes the
+enclosing span with `CoverageSpan.over`, so ranges name the earlier endpoint first as
+`docs/partitioning-spec.md:400–401` requires. Regression test:
+`test_a_greedy_merge_under_descending_order_names_the_earlier_endpoint_first`.
 
 `pqx_plan/partition.py:225` takes a group's coverage from the first and last groups' positional
 endpoints, but the input can already be descending (`partition.py:303–308`). The second audit's
@@ -258,7 +273,11 @@ raised `CoverageError`. `docs/partitioning-spec.md:400–401` requires the earli
 regardless of sheet order. The e2e `by_month_descending` case passes, so the failure needs the
 greedy grouping, not descending order alone.
 
-### 9.5 A manifest mixing hasher versions raises instead of returning a verdict — unconfirmed
+### 9.5 A manifest mixing hasher versions raises instead of returning a verdict — fixed
+
+`_reassembly` now catches the `ValueError` `combine` raises for records that disagree on hasher,
+version or scope and returns an `unsupported-hasher` verdict, like every other judgement about a
+manifest. Regression test: `test_a_manifest_mixing_hasher_versions_returns_a_verdict_rather_than_raising`.
 
 `pqx_verify/fragments.py:142–146` returns `unsupported-hasher` for an unsupported fragment, but
 `_reassembly` (`fragments.py:230`) then calls `combine`, whose mixed-version refusal escapes as
@@ -266,14 +285,14 @@ greedy grouping, not descending order alone.
 versions 1 and 99. `docs/export-pipeline-spec.md:440–443` describes verification outcomes as
 verdicts, so an internally inconsistent manifest should produce one.
 
-### 9.6 Selection reads the sidecar beside the source, not from the configured directory — unconfirmed
+### 9.6 Selection reads the sidecar beside the source, not from the configured directory — fixed
 
-`run.py:551` passes only the original source path to `sidecar_stale`, so `staleness.py:145` reads
-the sidecar beside the source. Writing honours `sidecar_directory_for(config)` (`run.py:276–285`,
-`run.py:611`). With a configured sidecar directory, selection would read a different (or missing)
-sidecar than the one written, contradicting `docs/decisions/2026-09-15-phases-e-h.md:53–69`. Found
-by reading the code only; an acceptance case that writes and then selects with a configured
-directory would settle it.
+`select_profile` now passes the configured sidecar directory to `sidecar_stale`; source mtime
+continues to come from the original source. A CLI acceptance test runs once with a configured
+directory, then proves the next unchanged run finds the sidecar and does no work.
+
+The clock and path-provenance choices are recorded in
+`docs/decisions/2026-11-28-run-clock-and-path-provenance.md`.
 
 ---
 

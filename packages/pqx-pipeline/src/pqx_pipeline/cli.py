@@ -132,8 +132,19 @@ class Invocation:
     options: RunOptions
     stream: TextIO
     now: dt.datetime
+    clock: Callable[[], dt.datetime]
 
-    def __init__(self, *, config: ExportConfig, config_path: UPath, profiles: tuple[ProfileSettings, ...], options: RunOptions, stream: TextIO, now: dt.datetime) -> None:
+    def __init__(
+        self,
+        *,
+        config: ExportConfig,
+        config_path: UPath,
+        profiles: tuple[ProfileSettings, ...],
+        options: RunOptions,
+        stream: TextIO,
+        now: dt.datetime,
+        clock: Callable[[], dt.datetime],
+    ) -> None:
         """Store the resolved invocation.
 
         Args:
@@ -142,7 +153,8 @@ class Invocation:
             profiles: The profiles this invocation acts on, in configuration order.
             options: The switches given.
             stream: Where output goes.
-            now: The instant every timestamp in this invocation derives from.
+            now: The instant used to derive this invocation's run identifier.
+            clock: The source of timestamps as each lifecycle event occurs.
         """
         self.config = config
         self.config_path = config_path
@@ -150,6 +162,7 @@ class Invocation:
         self.options = options
         self.stream = stream
         self.now = now
+        self.clock = clock
 
     def say(self, text: str) -> None:
         """Write one line of output.
@@ -171,10 +184,10 @@ class Invocation:
         return ZPath(self.config.output_directory) / profile.output_subdirectory
 
     def instants(self) -> RunInstants:
-        """Return the instants this invocation stamps.
+        """Return fixed instants for operations without lifecycle clock sampling.
 
-        One moment for all four: a command-line run is short enough that four readings of the clock
-        would differ only in ways that make two runs' records incomparable for no gain.
+        The run verb supplies ``clock`` to sample its lifecycle boundaries. Other verbs use this
+        pinned value because they do not publish an export with a measurable duration.
 
         Returns:
             The instants.
@@ -316,7 +329,15 @@ def _report(invocation: Invocation, profile: ProfileSettings) -> int:
 
 def _run(invocation: Invocation, profile: ProfileSettings) -> int:
     """Run one profile end to end, honouring selection."""
-    outcome: RunOutcome = run_profile(invocation.config, profile, run_id=run_identifier(profile.name, invocation.now), instants=invocation.instants(), options=invocation.options)
+    outcome: RunOutcome = run_profile(
+        invocation.config,
+        profile,
+        run_id=run_identifier(profile.name, invocation.now),
+        instants=invocation.instants(),
+        config_path=invocation.config_path,
+        clock=invocation.clock,
+        options=invocation.options,
+    )
     invocation.say(f"profile {profile.name!r} -> {invocation.destination(profile)}")
     invocation.say(f"  outcome: {outcome.report.outcome}")
     note: str
@@ -352,6 +373,7 @@ def _publish(invocation: Invocation, profile: ProfileSettings) -> int:
         ),
         stream=invocation.stream,
         now=invocation.now,
+        clock=invocation.clock,
     )
     return _run(forced, profile)
 
@@ -418,21 +440,46 @@ def _chosen_profiles(config: ExportConfig, wanted: Sequence[str] | None) -> tupl
     return tuple(profile for profile in config.profiles if profile.name in set(wanted))
 
 
-def main(argv: Sequence[str] | None = None, *, stream: TextIO | None = None, now: dt.datetime | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    stream: TextIO | None = None,
+    now: dt.datetime | None = None,
+    clock: Callable[[], dt.datetime] | None = None,
+) -> int:
     """Run one command line and return its exit code.
 
     Args:
         argv: The arguments, without the program name. ``None`` takes ``sys.argv``.
         stream: Where output goes. ``None`` takes standard output.
-        now: The instant to stamp. ``None`` reads the clock, which is the only place this module
-            does; injecting it is what lets a test assert on a run identifier.
+        now: A fixed instant for the invocation. When supplied, it also pins the lifecycle clock.
+        clock: An injected lifecycle clock. ``None`` reads the clock here, which lets tests advance
+            time between run phases without changing production timestamp ownership.
 
     Returns:
         The exit code: the worst any profile produced.
     """
     parsed: argparse.Namespace = build_parser().parse_args(argv)
     out: TextIO = stream if stream is not None else sys.stdout
-    moment: dt.datetime = now if now is not None else dt.datetime.now(tz=dt.UTC)
+    run_clock: Callable[[], dt.datetime]
+    moment: dt.datetime
+    if now is not None:
+        moment = now
+
+        def fixed_clock() -> dt.datetime:
+            return moment
+
+        run_clock = fixed_clock
+    elif clock is not None:
+        run_clock = clock
+        moment = run_clock()
+    else:
+
+        def system_clock() -> dt.datetime:
+            return dt.datetime.now(tz=dt.UTC)
+
+        run_clock = system_clock
+        moment = run_clock()
     config_path: UPath = ZPath(str(parsed.config))
 
     config: ExportConfig
@@ -451,6 +498,7 @@ def main(argv: Sequence[str] | None = None, *, stream: TextIO | None = None, now
         options=RunOptions(force=bool(parsed.force), dry_run=bool(parsed.dry_run), scratch_root=None if parsed.scratch_root is None else ZPath(str(parsed.scratch_root)), keep_scratch=bool(parsed.keep_scratch)),
         stream=out,
         now=moment,
+        clock=run_clock,
     )
     verb: Verb = VERBS[str(parsed.verb)]
 

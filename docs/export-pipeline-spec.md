@@ -713,7 +713,16 @@ draw but the phase plan requires, since `verify_manifest` takes a `RunManifest`.
 `pqx-plan` reaches only `pqx-calendar`, `pqx-common` and `pqx-frame`.
 
 **Phase G — `pqx-report`. Built (2026-09-15).** `RunReport` with the timestamp injected rather than
-read from the clock; JSON, Markdown and HTML renderers, stdlib only, no template-engine dependency.
+read. **Workbook byte reporting built (2026-11-28):** JSON, Markdown and HTML record compressed
+file bytes and summed uncompressed ZIP member bytes. These are read from local file and ZIP
+directory metadata after writing, without decompressing members or scanning cells. Uncompressed
+bytes are a workload proxy, not an estimate of Excel RAM; older reports show unknown byte counts.
+The choice is recorded in `docs/decisions/2026-11-28-workbook-byte-counts.md`.
+An Excel memory experiment for 6-8 GiB of uncompressed workbook data is recorded in
+`docs/decisions/2026-12-04-excel-open-memory.md`; it did not establish a safe limit.
+The user selected 3 GiB of uncompressed ZIP member data per workbook as a target for 16 GiB
+computers. It is not yet validated as a safety guarantee or enforced by the pipeline.
+JSON, Markdown and HTML renderers use stdlib only, with no template-engine dependency.
 `report_filename` spells the instant without colons, since these land on a Windows or SMB share
 where `12:00:00` in a name is refused. A failing run still publishes its report into `reports/`
 only.
@@ -760,6 +769,12 @@ location, so previewing does not quietly tell the *next* run that a source has b
 `run --force` under the name an operator means by it. All of them go through
 `preview_profile`/`run_profile`, which share one body, so what a preview shows is what a run would
 do rather than what a second implementation believes it would do.
+
+**Built (2026-11-28):** `run` injects a clock and samples lifecycle timestamps at their boundaries,
+so elapsed time is reported and the lease TTL is checked against the actual run length. The
+configuration path loaded by the CLI is recorded in both the manifest and report; in-memory runs
+identify themselves as such. Selection reads sidecars from the configured directory, while still
+checking mtime on the original source.
 
 **Exit codes are three-valued**: `0` the answer was good, `1` it ran and the answer was bad, `3` it
 refused before doing anything, with `2` left to argparse for a usage error. A script can tell "your

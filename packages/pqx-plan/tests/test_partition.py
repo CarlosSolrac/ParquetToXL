@@ -293,6 +293,15 @@ def test_the_undated_bucket_comes_last_under_descending_order_too() -> None:
     assert _labels(planned) == ["2025", "2024", "Undated"]
 
 
+def test_a_greedy_merge_under_descending_order_names_the_earlier_endpoint_first() -> None:
+    # Two years that fit one sheet together arrive newest first, so the run's endpoints are held backwards.
+    counts: dict[Bucket, int] = {PeriodKey("month", 2024, 1): 10, PeriodKey("month", 2025, 1): 10}
+    planned: tuple[PlannedSheet, ...] = plan_calendar_sheets(SHAPE, counts, _partitioning(period_order="descending"), _limits())
+    assert len(planned) == 1
+    assert planned[0].rows == 20
+    assert _labels(planned) == ["2024~2025"]
+
+
 def test_no_undated_sheet_appears_when_no_row_is_null() -> None:
     counts: dict[Bucket, int] = {PeriodKey("month", 2025, 1): 10}
     assert all(sheet.kind != "undated" for sheet in plan_calendar_sheets(SHAPE, counts, _partitioning(), _limits()))

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from zipfile import ZipFile
 
 from pqx_excel.workbook import write_workbook
 from pqx_frame.conversion.to_excel import DataframeConversionToExcel
@@ -44,6 +45,8 @@ class WrittenWorkbook:
         sheets: How many worksheets it holds.
         rows: Data rows across those sheets.
         cells: Cells across those sheets, header rows included.
+        file_bytes: Compressed XLSX file size, including ZIP overhead.
+        uncompressed_bytes: Sum of ZIP members' uncompressed sizes, read from metadata only.
     """
 
     filename: str
@@ -51,6 +54,8 @@ class WrittenWorkbook:
     sheets: int
     rows: int
     cells: int
+    file_bytes: int
+    uncompressed_bytes: int
 
 
 def conversion_identity() -> ConversionIdentity:
@@ -141,14 +146,20 @@ def write_profile(
                     expected=hasher.hash_dataframe(frame),
                 ),
             )
-        write_workbook(sheets, scratch / workbook.filename)
+        path: UPath = scratch / workbook.filename
+        write_workbook(sheets, path)
+        archive: ZipFile
+        with ZipFile(str(path)) as archive:
+            uncompressed_bytes: int = sum(entry.file_size for entry in archive.infolist())
         written.append(
             WrittenWorkbook(
                 filename=workbook.filename,
-                path=scratch / workbook.filename,
+                path=path,
                 sheets=len(sheets),
                 rows=sum(frame.height for _, frame in sheets),
                 cells=sum(frame.width * (frame.height + 1) for _, frame in sheets),
+                file_bytes=path.stat().st_size,
+                uncompressed_bytes=uncompressed_bytes,
             ),
         )
 

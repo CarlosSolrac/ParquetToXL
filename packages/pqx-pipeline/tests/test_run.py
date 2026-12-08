@@ -18,7 +18,8 @@ from pqx_pipeline.locations import manifest_path, receipt_path
 from pqx_pipeline.run import PLANNER_VERSION, OwnershipError, RunInstants, RunOptions, RunOutcome, check_ownership, run_profile, select_profile
 from pqx_plan.config import ExportConfig, ProfileSettings
 from pqx_plan.receipt import RunReceipt
-from pqx_staging.lease import lease_path
+from pqx_staging.errors import LeaseNotHeldError
+from pqx_staging.lease import DEFAULT_LEASE_TTL, lease_path
 from pqx_staging.transfer import list_names
 
 if TYPE_CHECKING:
@@ -127,6 +128,58 @@ def test_a_first_run_publishes_a_verified_export(tmp_path: Path) -> None:
     assert ran.outcome.verdict is not None
     assert ran.outcome.verdict.valid
     assert ran.outcome.manifest is not None
+
+
+def test_a_run_uses_the_injected_clock_for_all_lifecycle_timestamps(tmp_path: Path) -> None:
+    config: ExportConfig = _config(tmp_path)
+    profile: ProfileSettings = config.profiles[0]
+    moments: list[dt.datetime] = [NOON, NOON + dt.timedelta(seconds=1), NOON + dt.timedelta(seconds=2), NOON + dt.timedelta(seconds=3)]
+    index: int = 0
+
+    def clock() -> dt.datetime:
+        nonlocal index
+        moment: dt.datetime = moments[index]
+        index += 1
+        return moment
+
+    outcome: RunOutcome = run_profile(
+        config,
+        profile,
+        run_id=RUN_ID,
+        instants=INSTANTS,
+        config_path=ZPath(str(tmp_path / "export.json")),
+        clock=clock,
+        options=RunOptions(scratch_root=ZPath(str(tmp_path / "scratch"))),
+    )
+
+    assert outcome.report.started_utc == moments[0]
+    assert outcome.report.finished_utc == moments[3]
+    receipt: RunReceipt = RunReceipt.model_validate_json(receipt_path(_destination(config, profile), profile.name).read_text(encoding="utf-8"))
+    assert receipt.excel_created_utc == moments[2]
+
+
+def test_a_run_refuses_to_delete_after_its_lease_ttl_expires(tmp_path: Path) -> None:
+    config: ExportConfig = _config(tmp_path)
+    profile: ProfileSettings = config.profiles[0]
+    moments: list[dt.datetime] = [NOON, NOON + dt.timedelta(seconds=1), NOON + DEFAULT_LEASE_TTL, NOON + DEFAULT_LEASE_TTL + dt.timedelta(seconds=1)]
+    index: int = 0
+
+    def clock() -> dt.datetime:
+        nonlocal index
+        moment: dt.datetime = moments[index]
+        index += 1
+        return moment
+
+    with pytest.raises(LeaseNotHeldError, match="expired lease"):
+        run_profile(
+            config,
+            profile,
+            run_id=RUN_ID,
+            instants=INSTANTS,
+            config_path=ZPath(str(tmp_path / "export.json")),
+            clock=clock,
+            options=RunOptions(scratch_root=ZPath(str(tmp_path / "scratch"))),
+        )
 
 
 def test_a_first_run_is_stale_because_there_is_no_receipt(tmp_path: Path) -> None:

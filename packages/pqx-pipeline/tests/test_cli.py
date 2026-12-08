@@ -11,6 +11,7 @@ import datetime as dt
 import io
 import json
 from typing import TYPE_CHECKING, Any
+from zipfile import ZipFile
 
 import polars as pl
 import pytest
@@ -126,6 +127,32 @@ def _invoke(tmp_path: Path, *arguments: str, config: Path | None = None, now: dt
 def _destination(tmp_path: Path) -> UPath:
     """Where the one profile publishes."""
     return ZPath(str(tmp_path / "out" / "annual"))
+
+
+def test_published_reports_record_workbook_bytes_without_decompressing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse_member_read(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("Byte reporting must not open or decompress ZIP members")
+
+    monkeypatch.setattr(ZipFile, "open", refuse_member_read)
+    invoked: _Invoked = _invoke(tmp_path, "run")
+    assert invoked.code == EXIT_OK
+    destination: UPath = _destination(tmp_path)
+    report_path: UPath = next(reports_directory(destination).glob("*.report.json"))
+    report: dict[str, Any] = json.loads(report_path.read_text())
+    workbook: dict[str, Any]
+    archive: ZipFile
+    for workbook in report["workbooks"]:
+        path: UPath = destination / workbook["filename"]
+        with ZipFile(str(path)) as archive:
+            expected: int = sum(entry.file_size for entry in archive.infolist())
+        assert workbook["file_bytes"] == path.stat().st_size
+        assert workbook["uncompressed_bytes"] == expected
+        assert expected > workbook["file_bytes"]
+    suffix: str
+    for suffix in ("md", "html"):
+        rendered: str = next(reports_directory(destination).glob(f"*.report.{suffix}")).read_text()
+        assert "File bytes" in rendered
+        assert "Uncompressed bytes" in rendered
 
 
 # --------------------------------------------------------------------------------------
@@ -260,6 +287,54 @@ def test_status_under_force_reports_the_forced_signal(tmp_path: Path) -> None:
     config: Path = _configured(tmp_path)
     _invoke(tmp_path, "run", config=config)
     assert "forced" in _invoke(tmp_path, "status", "--force", config=config).output
+
+
+def test_run_uses_the_configured_sidecar_directory_and_records_the_config_path(tmp_path: Path) -> None:
+    sidecar_directory: Path = tmp_path / "sidecars"
+    sidecar_directory.mkdir()
+    config: Path = _configured(tmp_path, sidecar_location={"kind": "directory", "path": str(sidecar_directory)})
+
+    invoked: _Invoked = _invoke(tmp_path, "run", config=config)
+
+    assert invoked.code == EXIT_OK
+    sidecars: UPath = ZPath(str(sidecar_directory))
+    assert sidecar_path(sidecars / "sales.parquet").exists()
+    assert sidecar_path(sidecars / "returns.parquet").exists()
+    manifest: dict[str, Any] = json.loads(manifest_path(_destination(tmp_path), "annual").read_text(encoding="utf-8"))
+    assert manifest["config_path"] == str(config)
+    report_path: UPath = next(iter(reports_directory(_destination(tmp_path)).glob("*.report.json")))
+    report: dict[str, Any] = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["config_path"] == str(config)
+
+    again: _Invoked = _invoke(tmp_path, "run", config=config, now=NOON + dt.timedelta(minutes=1))
+    assert "nothing was stale" in again.output
+
+
+def test_main_accepts_a_clock_that_advances_between_run_phases(tmp_path: Path) -> None:
+    config: Path = _configured(tmp_path)
+    moments: list[dt.datetime] = [NOON + dt.timedelta(seconds=second) for second in range(5)]
+    index: int = 0
+
+    def clock() -> dt.datetime:
+        nonlocal index
+        moment: dt.datetime = moments[index]
+        index += 1
+        return moment
+
+    stream: io.StringIO = io.StringIO()
+    code: int = main(
+        ["--config", str(config), "run", "--scratch-root", str(tmp_path / "scratch")],
+        stream=stream,
+        clock=clock,
+    )
+
+    assert code == EXIT_OK
+    report_path: UPath = next(iter(reports_directory(_destination(tmp_path)).glob("*.report.json")))
+    report: dict[str, Any] = json.loads(report_path.read_text(encoding="utf-8"))
+    manifest: dict[str, Any] = json.loads(manifest_path(_destination(tmp_path), "annual").read_text(encoding="utf-8"))
+    assert manifest["started_utc"] == report["started_utc"]
+    assert report["started_utc"] != report["finished_utc"]
+    assert index == 5
 
 
 # --------------------------------------------------------------------------------------
@@ -471,6 +546,32 @@ def test_run_publishes_a_verified_export(tmp_path: Path) -> None:
     assert manifest_path(destination, "annual").exists()
     assert receipt_path(destination, "annual").exists()
     assert sorted(destination.glob("*.xlsx"))
+
+
+def test_cli_lifecycle_publishes_then_skips_then_verifies_without_sources(tmp_path: Path) -> None:
+    config: Path = _configured(tmp_path)
+    destination: UPath = _destination(tmp_path)
+    reports: UPath = reports_directory(destination)
+    scratch: UPath = ZPath(str(tmp_path / "scratch"))
+
+    first: _Invoked = _invoke(tmp_path, "run", config=config)
+    assert first.code == EXIT_OK
+    assert manifest_path(destination, "annual").exists()
+    assert receipt_path(destination, "annual").exists()
+    assert sorted(entry.suffix for entry in reports.iterdir()) == [".html", ".json", ".md"]
+    assert not (scratch / f"run-{run_identifier('annual', NOON)}").exists()
+    report_count: int = len(list(reports.iterdir()))
+
+    second: _Invoked = _invoke(tmp_path, "run", config=config, now=NOON + dt.timedelta(minutes=1))
+    assert second.code == EXIT_OK
+    assert "nothing was stale" in second.output
+    assert len(list(reports.iterdir())) == report_count
+
+    (tmp_path / "sales.parquet").unlink()
+    (tmp_path / "returns.parquet").unlink()
+    verified: _Invoked = _invoke(tmp_path, "verify", config=config, now=NOON + dt.timedelta(minutes=2))
+    assert verified.code == EXIT_OK
+    assert "verdict: valid" in verified.output
 
 
 def test_run_names_what_it_published(tmp_path: Path) -> None:

@@ -123,6 +123,11 @@ class WorkbookReport(_ReportModel, extra="forbid", frozen=True):
     sheets: NonNegativeInt
     rows: NonNegativeInt
     cells: NonNegativeInt
+    file_bytes: NonNegativeInt | None = None
+    """Compressed XLSX file size, including ZIP overhead; unknown in older reports."""
+
+    uncompressed_bytes: NonNegativeInt | None = None
+    """Sum of uncompressed ZIP member sizes. A workload proxy, not an Excel RAM estimate."""
 
 
 class RunReport(_ReportModel, extra="forbid", frozen=True):
