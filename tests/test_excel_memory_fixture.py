@@ -25,7 +25,7 @@ def test_fixture_contains_numeric_and_text_values_across_sheets(tmp_path: Path) 
     result: pl.DataFrame = fast_excel_reader(
         ZPath(str(path)),
         sheet_names=["sheet001", "sheet002"],
-        schema={"id": pl.Float64, "amount": pl.Float64, "category": pl.String, "description": pl.String},
+        schema={"id": pl.Float64(), "amount": pl.Float64(), "category": pl.String(), "description": pl.String()},
         expected_rows=6,
     )
     assert result.height == 6
@@ -45,5 +45,5 @@ def test_fixture_refuses_to_overwrite_existing_files(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(("rows", "sheets"), [(0, 1), (1, 0), (1_048_576, 1)])
 def test_fixture_refuses_invalid_sheet_dimensions(tmp_path: Path, rows: int, sheets: int) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="sheet count must be positive"):
         write_fixture(tmp_path / "fixture.xlsx", rows_per_sheet=rows, sheets=sheets)

@@ -28,13 +28,13 @@ from typing import TYPE_CHECKING
 
 from pqx_common.errors import PqxError
 from pqx_common.paths import ZPath
-from pqx_plan.allocate import AllocatedWorkbook, allocate_workbooks, order_profile_sheets
-from pqx_plan.capacity import SourceShape, fits_one_workbook
-from pqx_plan.config import CalendarPartitioning, ExportConfig, Partitioning, ProfileSettings, SheetSettings
+from pqx_plan.allocate import AllocatedWorkbook, allocate_balanced_workbooks, allocate_workbooks, order_profile_sheets
+from pqx_plan.capacity import SourceShape, fits_one_workbook, minimum_sheets, sheet_capacity
+from pqx_plan.config import BalancedPartitioning, CalendarPartitioning, ExportConfig, Partitioning, ProfileSettings, SheetSettings
 from pqx_plan.fingerprint import resolved_config_hash
 from pqx_plan.manifest import RunManifest, SourceFragments
 from pqx_plan.naming import NamedWorkbook, name_workbooks
-from pqx_plan.partition import PlannedSheet, plan_calendar_sheets
+from pqx_plan.partition import PlannedSheet, plan_balanced_sheets, plan_calendar_sheets
 from pqx_plan.receipt import RunReceipt, SourceStamp
 from pqx_report.model import FragmentReport, Outcome, RunReport, SourceReport, WorkbookReport
 from pqx_report.render import REPORT_SUFFIXES, render_html, render_json, render_markdown, report_filename
@@ -45,7 +45,7 @@ from pqx_staging.scratch import DEFAULT_OUTPUT_ALLOWANCE, require_free_space, re
 from pqx_staging.transfer import copy_file, delete_names, list_names, publish_files
 from pqx_verify.fragments import ManifestVerdict, verify_manifest
 
-from pqx_pipeline.bucketing import bucket_arrangement
+from pqx_pipeline.bucketing import bucket_arrangement, sort_arrangement
 from pqx_pipeline.ingest import Observation, build_sidecar, observe, read_parquet
 from pqx_pipeline.locations import REPORTS_DIRECTORY, keep_set, manifest_path, receipt_path
 from pqx_pipeline.staleness import ProfileStaleness, SourceStaleness, excel_stale, read_receipt, sidecar_stale
@@ -201,10 +201,15 @@ def plan_profile(profile: ProfileSettings, observations: Mapping[str, Observatio
         # workbook that happens to hold one sheet.
         for position, sheet in enumerate(profile.sheets):
             per_source.append((position, (PlannedSheet(source_alias=sheet.source, kind="single", rows=observations[sheet.source].shape.rows),)))
+    elif isinstance(partitioning, BalancedPartitioning) and partitioning.balance_across == "workbooks":
+        # Slice k of every source goes to workbook k, so this is not sequential packing and the
+        # workbooks are built directly rather than allocated.
+        return name_workbooks(allocate_balanced_workbooks(shapes, profile.limits), profile.naming, profile=profile.name, stems={alias: seen.shape.stem for alias, seen in observations.items()})
+    elif isinstance(partitioning, BalancedPartitioning):
+        for position, sheet in enumerate(profile.sheets):
+            shape: SourceShape = observations[sheet.source].shape
+            per_source.append((position, plan_balanced_sheets(shape, minimum_sheets(shape.rows, sheet_capacity(shape, profile.limits)))))
     else:
-        if not isinstance(partitioning, CalendarPartitioning):
-            message: str = f"profile {profile.name!r} uses 'balanced', which is planned but not yet wired into a run"
-            raise NotImplementedError(message)
         for position, sheet in enumerate(profile.sheets):
             per_source.append((position, plan_calendar_sheets(observations[sheet.source].shape, counts[sheet.source], partitioning, profile.limits)))
 
@@ -261,13 +266,18 @@ def observe_sources(
         sidecars[sheet.source] = sidecar_path(original if directory is None else directory / original.name)
 
         bucket_counts: dict[Bucket, int] = {}
-        if isinstance(profile.partitioning, CalendarPartitioning) and sheet.partition_column is not None:
-            column: DateColumn = config.sources[sheet.source].date_columns[sheet.partition_column]
+        if isinstance(profile.partitioning, BalancedPartitioning):
+            # No date is consulted: the whole source is ordered by the sheet's sort and cut evenly.
+            converted = converted[sort_arrangement(frame, sheet.sort)]
+        else:
+            partition_column: str | None = sheet.partition_column
+            assert partition_column is not None, "semantics require a partition_column under a calendar algorithm"  # noqa: S101
+            column: DateColumn = config.sources[sheet.source].date_columns[partition_column]
             # Decided over the frame as read and applied to the converted one. Conversion is a
             # per-value cast and cannot reorder rows, but it does change what some of them sort
             # like -- see bucket_arrangement -- so the source's own values choose the order.
             order: pl.Series
-            order, bucket_counts = bucket_arrangement(frame, column, profile.partitioning, column_name=sheet.partition_column, sort=sheet.sort)
+            order, bucket_counts = bucket_arrangement(frame, column, profile.partitioning, column_name=partition_column, sort=sheet.sort)
             converted = converted[order]
         counts[sheet.source] = bucket_counts
         observations[sheet.source] = observe(sheet.source, converted, original_path=original, metadata=metadata)

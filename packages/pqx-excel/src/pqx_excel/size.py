@@ -124,7 +124,7 @@ def _number_bytes(column: pl.Series) -> int:
     stride: int = max(1, -(-present.len() // SAMPLE_LIMIT))
     text: pl.Series = present.gather_every(stride).cast(pl.String)
     lengths: pl.Series = text.str.len_bytes() - 2 * text.str.ends_with(".0").cast(pl.UInt32)
-    return round(float(lengths.mean() or 0.0) * present.len()) if present.len() else 0
+    return round(sum(lengths.to_list()) / present.gather_every(stride).len() * present.len()) if present.len() else 0
 
 
 def column_costs(frame: pl.DataFrame) -> tuple[ColumnCost, ...]:

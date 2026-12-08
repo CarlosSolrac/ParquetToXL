@@ -47,7 +47,7 @@ def _mixed(rows: int) -> pl.DataFrame:
             "note": index.map_elements(lambda value: f"item &<> é {value} " + "x" * (value % 50), return_dtype=pl.String),
             "sparse": pl.Series([None if value % 3 else float(value) for value in range(rows)], dtype=pl.Float64),
             "day": pl.Series([dt.date(2025, 3, 1) + dt.timedelta(days=value % 400) for value in range(rows)]),
-            "moment": pl.Series([dt.datetime(2025, 3, 1, 12, 30, 15) + dt.timedelta(seconds=value) for value in range(rows)], dtype=pl.Datetime("us")),
+            "moment": pl.Series([dt.datetime(2025, 3, 1, 12, 30, 15) + dt.timedelta(seconds=value) for value in range(rows)], dtype=pl.Datetime("us")),  # noqa: DTZ001
             "clock": pl.Series([dt.time(12, 30, 15) for _ in range(rows)]),
             "blank": pl.Series([None] * rows, dtype=pl.String),
         },
@@ -93,7 +93,7 @@ def test_costs_add_across_disjoint_row_sets() -> None:
 
 def test_costs_of_unlike_columns_do_not_add() -> None:
     with pytest.raises(ValueError, match="cannot add"):
-        ColumnCost("text", 1, 1) + ColumnCost("number", 1, 1)
+        assert ColumnCost("text", 1, 1) + ColumnCost("number", 1, 1) is not None
 
 
 def test_a_dtype_the_conversion_never_produces_is_refused() -> None:

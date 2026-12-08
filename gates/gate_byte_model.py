@@ -64,12 +64,13 @@ def main() -> None:
         ("string_xml_escaped_10", _const("&<>\"'" * 2)),
         ("string_non_ascii_10", _const("é" * 10)),
         ("date", _const(dt.date(2025, 3, 1))),
-        ("datetime", _const(dt.datetime(2025, 3, 1, 12, 30, 15))),
+        ("datetime", _const(dt.datetime(2025, 3, 1, 12, 30, 15))),  # noqa: DTZ001
         ("time", _const(dt.time(12, 30, 15))),
-        ("null_float", _const(None, pl.Float64)),
-        ("null_string", _const(None, pl.String)),
+        ("null_float", _const(None, pl.Float64())),
+        ("null_string", _const(None, pl.String())),
     ]
     scratch: Path
+    raw: str
     with tempfile.TemporaryDirectory() as raw:
         scratch = Path(raw)
         name: str

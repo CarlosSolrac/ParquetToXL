@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from pqx_calendar.periods import BasePeriod
     from pqx_plan.config import CalendarPartitioning, SortKey
 
-__all__ = ["BUCKET_KEY_COLUMN", "SOURCE_ORDINAL_COLUMN", "BucketingError", "bucket_arrangement", "bucket_of_key", "bucket_of_row", "key_of_bucket", "ordered_by_bucket"]
+__all__ = ["BUCKET_KEY_COLUMN", "SOURCE_ORDINAL_COLUMN", "BucketingError", "bucket_arrangement", "bucket_of_key", "bucket_of_row", "key_of_bucket", "ordered_by_bucket", "sort_arrangement"]
 
 BUCKET_KEY_COLUMN: Final[str] = "__pqx_bucket_key"
 SOURCE_ORDINAL_COLUMN: Final[str] = "__pqx_source_ordinal"
@@ -190,6 +190,28 @@ def _free_name(frame: pl.DataFrame, wanted: str) -> str:
         name = f"{wanted}_{suffix}"
         suffix += 1
     return name
+
+
+def sort_arrangement(frame: pl.DataFrame, sort: Sequence[SortKey]) -> pl.Series:
+    """Return the source row ordinals in the order a balanced profile's sheet sorts them.
+
+    The balanced counterpart of :func:`bucket_arrangement`: no date is consulted, so the whole
+    source is ordered by the caller's keys alone and sliced evenly afterwards. The source ordinal is
+    the final tie-breaker, so the same source and configuration give the same arrangement each run.
+
+    Args:
+        frame: The source's rows, as read.
+        sort: The sheet's requested sort, applied across the whole source.
+
+    Returns:
+        The source ordinals in output order.
+    """
+    ordinal_column: str = _free_name(frame, SOURCE_ORDINAL_COLUMN)
+    working: pl.DataFrame = frame.with_columns(pl.int_range(0, pl.len(), dtype=pl.Int64).alias(ordinal_column))
+    by: list[str] = [*(key.column for key in sort), ordinal_column]
+    descending: list[bool] = [*(key.direction == "descending" for key in sort), False]
+    nulls_last: list[bool] = [*(key.nulls == "last" for key in sort), False]
+    return working.sort(by=by, descending=descending, nulls_last=nulls_last)[ordinal_column]
 
 
 def bucket_arrangement(

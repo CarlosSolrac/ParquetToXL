@@ -10,7 +10,7 @@ import pytest
 from pqx_calendar.columns import DateColumn, DateDateColumn, DatetimeDateColumn, IntDateColumn, SourceWallClockTimezone, ZoneTimezone
 from pqx_calendar.errors import BasePeriodUnsupportedError, DateDecodeError, UnknownTimezoneError
 from pqx_calendar.periods import UNDATED, Bucket, PeriodKey, order_buckets
-from pqx_pipeline.bucketing import BUCKET_KEY_COLUMN, SOURCE_ORDINAL_COLUMN, BucketingError, bucket_of_key, bucket_of_row, key_of_bucket, ordered_by_bucket
+from pqx_pipeline.bucketing import BUCKET_KEY_COLUMN, SOURCE_ORDINAL_COLUMN, BucketingError, bucket_of_key, bucket_of_row, key_of_bucket, ordered_by_bucket, sort_arrangement
 from pqx_plan.config import CalendarPartitioning, SortKey
 
 if TYPE_CHECKING:
@@ -506,6 +506,13 @@ def _oracle_counts(frame: pl.DataFrame, column: DateColumn, partitioning: Calend
         bucket = bucket_of_row(value, column, partitioning, column_name="booked", row_ordinal=0)
         tally[bucket] = tally.get(bucket, 0) + 1
     return tally
+
+
+def test_a_balanced_sort_orders_the_whole_source_and_keeps_source_order_for_ties() -> None:
+    frame: pl.DataFrame = pl.DataFrame({"name": ["b", None, "a", "b", "a"], SOURCE_ORDINAL_COLUMN: [9, 9, 9, 9, 9]})
+    keys: list[SortKey] = [SortKey(column="name", direction="descending", nulls="last")]
+    assert sort_arrangement(frame, keys).to_list() == [0, 3, 2, 4, 1]
+    assert sort_arrangement(frame, []).to_list() == [0, 1, 2, 3, 4]
 
 
 def test_the_decoders_timezone_database_is_the_one_that_decides_the_day() -> None:

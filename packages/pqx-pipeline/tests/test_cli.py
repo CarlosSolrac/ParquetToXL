@@ -631,11 +631,12 @@ def test_a_destination_owned_by_another_configuration_is_refused(tmp_path: Path)
 
 
 def test_a_profile_that_cannot_be_planned_is_refused_without_stopping_the_others(tmp_path: Path) -> None:
-    # `balanced` is planned and tested but not yet wired into a run. The refusal is per profile,
-    # so a configuration with one such profile still exports the rest.
+    # A profile whose output names collide is refused on its own, so a configuration with one such
+    # profile still exports the rest. Balanced sheets share a name unless `sheet_collision` suffixes.
     document: dict[str, Any] = _document(tmp_path)
     document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 200}
     document["profiles"][0]["partitioning"] = {"algorithm": "balanced", "balance_across": "worksheets"}
+    document["profiles"][0]["naming"]["sheet_collision"] = "error"
     sheet: dict[str, Any]
     for sheet in document["profiles"][0]["sheets"]:
         sheet["partition_column"] = None
@@ -643,7 +644,7 @@ def test_a_profile_that_cannot_be_planned_is_refused_without_stopping_the_others
     path.write_text(json.dumps(document), encoding="utf-8")
     invoked: _Invoked = _invoke(tmp_path, "run", config=path)
     assert invoked.code == EXIT_REFUSED
-    assert "not yet wired" in invoked.output
+    assert "already used" in invoked.output
 
 
 def test_the_worst_profile_decides_the_exit_code(tmp_path: Path) -> None:

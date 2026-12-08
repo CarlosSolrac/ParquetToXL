@@ -36,23 +36,17 @@ into, which is now settled.
 
 ---
 
-## 2. `balanced` planning is not wired into a run — blocked on two decisions, not on code
+## 2. `balanced` planning — wired into a run; the cell ceiling (item 3) is not
 
-`plan_balanced_sheets` and `minimum_balanced_workbooks` exist in `pqx_plan.partition` and are
-tested. `run_profile` refuses a `balanced` profile by name (`"which is planned but not yet wired
-into a run"`), which `pqx` turns into a per-profile exit 3.
+Both `balance_across: worksheets` and `workbooks` now run. `plan_profile` branches on the
+algorithm: `worksheets` cuts each source into `minimum_sheets(rows, R_s)` even sheets and packs them
+sequentially; `workbooks` uses `allocate_balanced_workbooks`, which gives workbook `k` the `k`-th
+contiguous share of every source. `observe_sources` orders each source globally by its sheet `sort`
+(`sort_arrangement`) with no date.
 
-**What is missing is not implementation.** `balanced` consults no date, so:
-
-- **Naming.** `naming.worksheet` and `naming.workbook` can reference `{period_label}`, which does
-  not exist for balanced output. Options: refuse a template using `{period_label}` under `balanced`
-  at configuration validation (cheap, explicit, and `pqx_plan.semantics` is already the place for
-  it); or substitute a fixed token. The first is recommended — a silent substitution makes two
-  profiles produce identically named workbooks from different data.
-- **Ordering under fan-in.** `order_profile_sheets` orders "period first, then source". With no
-  period, source order is all that is left. Confirm that is intended before relying on it.
-
-Answer both, then the wiring itself is a branch in `_plan_profile`.
+Decided: balanced sheets render `{period_label}` as `Data` (no refusal, no new token), and fan-in
+order is source then slice. Several sheets from one source share a name, so a balanced profile needs
+`sheet_collision: suffix` or a template with `{sheet_index}`; `error` refuses it, per profile.
 
 ---
 

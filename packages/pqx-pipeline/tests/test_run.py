@@ -15,7 +15,7 @@ import polars as pl
 import pytest
 from pqx_common.paths import ZPath
 from pqx_pipeline.locations import manifest_path, receipt_path
-from pqx_pipeline.run import PLANNER_VERSION, OwnershipError, RunInstants, RunOptions, RunOutcome, check_ownership, run_profile, select_profile
+from pqx_pipeline.run import PLANNER_VERSION, OwnershipError, Preview, RunInstants, RunOptions, RunOutcome, check_ownership, preview_profile, run_profile, select_profile
 from pqx_plan.config import ExportConfig, ProfileSettings
 from pqx_plan.receipt import RunReceipt
 from pqx_staging.errors import LeaseNotHeldError
@@ -437,20 +437,45 @@ def test_one_source_named_by_two_sheets_is_selected_once(tmp_path: Path) -> None
     assert [source.alias for source in staleness.sources] == ["sales", "returns"]
 
 
-def test_a_balanced_profile_says_plainly_that_it_is_not_wired_in(tmp_path: Path) -> None:
-    # plan_balanced_sheets and minimum_balanced_workbooks exist and are tested; nothing yet
-    # chooses between them and the calendar path inside a run.
+def _balanced_config(tmp_path: Path, across: str) -> ExportConfig:
+    """A configuration too tight for the shortcut, planned by a balanced algorithm."""
     config: ExportConfig = _config(tmp_path)
     document: dict[str, Any] = json.loads(config.model_dump_json())
-    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 200}
-    document["profiles"][0]["partitioning"] = {"algorithm": "balanced", "balance_across": "worksheets"}
+    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 100}
+    document["profiles"][0]["partitioning"] = {"algorithm": "balanced", "balance_across": across}
+    document["profiles"][0]["naming"]["sheet_collision"] = "suffix"
     sheet: dict[str, Any]
     for sheet in document["profiles"][0]["sheets"]:
         sheet["partition_column"] = None
-    balanced: ExportConfig = ExportConfig.model_validate(document)
-    profile: ProfileSettings = balanced.profiles[0]
-    with pytest.raises(NotImplementedError, match="not yet wired"):
-        run_profile(balanced, profile, run_id=RUN_ID, instants=INSTANTS, options=RunOptions(scratch_root=ZPath(str(tmp_path / "scratch"))))
+    return ExportConfig.model_validate(document)
+
+
+def test_balanced_worksheets_fill_workbooks_in_order_and_lose_no_row(tmp_path: Path) -> None:
+    config: ExportConfig = _balanced_config(tmp_path, "worksheets")
+    profile: ProfileSettings = config.profiles[0]
+    outcome: RunOutcome = run_profile(config, profile, run_id=RUN_ID, instants=INSTANTS, options=RunOptions(scratch_root=ZPath(str(tmp_path / "scratch"))))
+    assert outcome.valid, outcome.report.failure
+    assert outcome.manifest is not None
+    assert len(outcome.manifest.workbooks) > 1
+    assert all(fragment.period_label is None for source in outcome.manifest.sources for fragment in source.fragments)
+    source: Any
+    for source in outcome.manifest.sources:
+        assert sum(fragment.row_count for fragment in source.fragments) == source.expected_row_count
+
+
+def test_balanced_workbooks_give_every_workbook_a_share_of_every_source(tmp_path: Path) -> None:
+    config: ExportConfig = _balanced_config(tmp_path, "workbooks")
+    profile: ProfileSettings = config.profiles[0]
+    options: RunOptions = RunOptions(scratch_root=ZPath(str(tmp_path / "scratch")))
+    preview: Preview = preview_profile(config, profile, run_id=RUN_ID, instants=INSTANTS, options=options)
+    assert len(preview.produced.named) > 1
+    assert all({named.sheet.source_alias for named in book.sheets} == {"sales", "returns"} for book in preview.produced.named)
+    outcome: RunOutcome = run_profile(config, profile, run_id=RUN_ID, instants=INSTANTS, options=options)
+    assert outcome.valid, outcome.report.failure
+    assert outcome.manifest is not None
+    source: Any
+    for source in outcome.manifest.sources:
+        assert sum(fragment.row_count for fragment in source.fragments) == source.expected_row_count
 
 
 def test_a_balanced_profile_that_fits_one_workbook_still_runs(tmp_path: Path) -> None:
