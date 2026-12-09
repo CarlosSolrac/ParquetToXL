@@ -280,13 +280,23 @@
         "limits": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["max_data_rows_per_worksheet", "max_cells_per_workbook"],
+          "required": ["max_data_rows_per_worksheet", "max_cells_per_workbook", "target_uncompressed_bytes_per_workbook", "max_uncompressed_bytes_per_workbook"],
           "properties": {
             "max_data_rows_per_worksheet": { "type": "integer", "minimum": 1, "maximum": 1048575 },
             "max_cells_per_workbook": {
               "type": "integer",
               "minimum": 1,
               "description": "Enforced planning ceiling: all exported cells, including null positions and one header row per worksheet, summed across every sheet in the workbook. A capacity policy, not an Excel RAM guarantee."
+            },
+            "target_uncompressed_bytes_per_workbook": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "description": "Soft size target: once a workbook's estimated uncompressed ZIP member bytes reach this, the next sheet starts a new workbook. Null, together with max_uncompressed_bytes_per_workbook, turns the byte band off."
+            },
+            "max_uncompressed_bytes_per_workbook": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "description": "Size ceiling: no sheet is added that would carry a workbook's estimate past this. A sheet larger than this on its own gets a workbook to itself. Must be null exactly when the target is, and not below it."
             }
           }
         },

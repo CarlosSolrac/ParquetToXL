@@ -28,9 +28,10 @@ from typing import TYPE_CHECKING
 
 from pqx_common.errors import PqxError
 from pqx_common.paths import ZPath
-from pqx_plan.allocate import AllocatedWorkbook, allocate_balanced_workbooks, allocate_workbooks, order_profile_sheets
+from pqx_excel.size import WORKBOOK_FIXED, column_costs, estimate_sheet_bytes, estimate_workbook_bytes
+from pqx_plan.allocate import AllocatedWorkbook, ByteBudget, allocate_balanced_workbooks, allocate_workbooks, order_profile_sheets
 from pqx_plan.capacity import SourceShape, fits_one_workbook, minimum_sheets, sheet_capacity
-from pqx_plan.config import BalancedPartitioning, CalendarPartitioning, ExportConfig, Partitioning, ProfileSettings, SheetSettings
+from pqx_plan.config import BalancedPartitioning, CalendarPartitioning, ExportConfig, Partitioning, ProfileLimits, ProfileSettings, SheetSettings
 from pqx_plan.fingerprint import resolved_config_hash
 from pqx_plan.manifest import RunManifest, SourceFragments
 from pqx_plan.naming import NamedWorkbook, name_workbooks
@@ -189,22 +190,84 @@ def check_ownership(destination: UPath, profile: str, config_id: str) -> None:
         raise OwnershipError(message)
 
 
+def _byte_budget(limits: ProfileLimits) -> ByteBudget | None:
+    """Return the profile's byte band, or ``None`` when the configuration turns it off."""
+    target: int | None = limits.target_uncompressed_bytes_per_workbook
+    ceiling: int | None = limits.max_uncompressed_bytes_per_workbook
+    if target is None or ceiling is None:
+        return None
+    return ByteBudget(target=target, ceiling=ceiling, fixed=WORKBOOK_FIXED)
+
+
+def _sheet_bytes(observations: Mapping[str, Observation], sheets: Sequence[PlannedSheet]) -> tuple[int, ...]:
+    """Estimate each sheet's uncompressed bytes from the rows it will actually hold.
+
+    The same per-source cursor as the writer's slicing, so each estimate measures exactly the rows
+    that sheet will receive. That holds only when ``sheets`` visits each source's sheets in the
+    order they take its rows, which every allocation order does.
+    """
+    taken: dict[str, int] = dict.fromkeys(observations, 0)
+    sizes: list[int] = []
+    sheet: PlannedSheet
+    for sheet in sheets:
+        start: int = taken[sheet.source_alias]
+        piece: pl.DataFrame = observations[sheet.source_alias].frame.slice(start, sheet.rows)
+        sizes.append(estimate_sheet_bytes(tuple(piece.columns), column_costs(piece), sheet.rows))
+        taken[sheet.source_alias] = start + sheet.rows
+    return tuple(sizes)
+
+
+def _balanced_workbooks(shapes: Sequence[SourceShape], observations: Mapping[str, Observation], limits: ProfileLimits) -> tuple[AllocatedWorkbook, ...]:
+    """Spread every source over enough workbooks that none is estimated over the byte ceiling.
+
+    The first count tried is the larger of the cell minimum and the whole export divided by the
+    target, so a typical run is estimated once. The count then grows until the largest workbook fits
+    the ceiling, or every share is down to a single row and no further split can help.
+    """
+    budget: ByteBudget | None = _byte_budget(limits)
+    if budget is None:
+        return allocate_balanced_workbooks(shapes, limits)
+    whole: int = sum(estimate_sheet_bytes(tuple(seen.frame.columns), column_costs(seen.frame), seen.shape.rows) for seen in observations.values())
+    tallest: int = max(shape.rows for shape in shapes)
+    count: int = -(-whole // budget.target)
+    while True:
+        books: tuple[AllocatedWorkbook, ...] = allocate_balanced_workbooks(shapes, limits, at_least=count)
+        sizes: tuple[int, ...] = _sheet_bytes(observations, [planned for book in books for planned in book.sheets])
+        largest: int = 0
+        offset: int = 0
+        book: AllocatedWorkbook
+        for book in books:
+            largest = max(largest, estimate_workbook_bytes(sizes[offset : offset + len(book.sheets)]))
+            offset += len(book.sheets)
+        if largest <= budget.ceiling or len(books) >= tallest:
+            return books
+        count = len(books) + 1
+
+
 def plan_profile(profile: ProfileSettings, observations: Mapping[str, Observation], counts: Mapping[str, dict[Bucket, int]]) -> tuple[NamedWorkbook, ...]:
-    """Turn bucket counts into named workbooks, taking the single-sheet shortcut where it applies."""
+    """Turn bucket counts into named workbooks, taking the single-sheet shortcut where it applies.
+
+    With a byte band configured, every allocation is also bounded by each sheet's estimated
+    uncompressed bytes, and the shortcut is taken only when the whole export also fits the band.
+    """
     partitioning: Partitioning = profile.partitioning
     shapes: list[SourceShape] = [observations[sheet.source].shape for sheet in profile.sheets]
+    widths: dict[str, int] = {alias: seen.shape.columns for alias, seen in observations.items()}
+    budget: ByteBudget | None = _byte_budget(profile.limits)
+    singles: tuple[PlannedSheet, ...] = tuple(PlannedSheet(source_alias=sheet.source, kind="single", rows=observations[sheet.source].shape.rows) for sheet in profile.sheets)
     per_source: list[tuple[int, tuple[PlannedSheet, ...]]] = []
     position: int
     sheet: SheetSettings
-    if fits_one_workbook(shapes, profile.limits):
+    if fits_one_workbook(shapes, profile.limits) and (
+        budget is None or len(allocate_workbooks(singles, widths, profile.limits.max_cells_per_workbook, byte_budget=budget, sheet_bytes=_sheet_bytes(observations, singles))) == 1
+    ):
         # `single_worksheet` is used only when the entire export takes the shortcut, not for every
         # workbook that happens to hold one sheet.
-        for position, sheet in enumerate(profile.sheets):
-            per_source.append((position, (PlannedSheet(source_alias=sheet.source, kind="single", rows=observations[sheet.source].shape.rows),)))
+        per_source = [(position, (single,)) for position, single in enumerate(singles)]
     elif isinstance(partitioning, BalancedPartitioning) and partitioning.balance_across == "workbooks":
         # Slice k of every source goes to workbook k, so this is not sequential packing and the
         # workbooks are built directly rather than allocated.
-        return name_workbooks(allocate_balanced_workbooks(shapes, profile.limits), profile.naming, profile=profile.name, stems={alias: seen.shape.stem for alias, seen in observations.items()})
+        return name_workbooks(_balanced_workbooks(shapes, observations, profile.limits), profile.naming, profile=profile.name, stems={alias: seen.shape.stem for alias, seen in observations.items()})
     elif isinstance(partitioning, BalancedPartitioning):
         for position, sheet in enumerate(profile.sheets):
             shape: SourceShape = observations[sheet.source].shape
@@ -215,8 +278,8 @@ def plan_profile(profile: ProfileSettings, observations: Mapping[str, Observatio
 
     order: PeriodOrder = partitioning.period_order if isinstance(partitioning, CalendarPartitioning) else "ascending"
     ordered: tuple[PlannedSheet, ...] = order_profile_sheets(per_source, order)
-    widths: dict[str, int] = {alias: seen.shape.columns for alias, seen in observations.items()}
-    books: tuple[AllocatedWorkbook, ...] = allocate_workbooks(ordered, widths, profile.limits.max_cells_per_workbook)
+    sizes: tuple[int, ...] = _sheet_bytes(observations, ordered) if budget is not None else ()
+    books: tuple[AllocatedWorkbook, ...] = allocate_workbooks(ordered, widths, profile.limits.max_cells_per_workbook, byte_budget=budget, sheet_bytes=sizes)
     return name_workbooks(books, profile.naming, profile=profile.name, stems={alias: seen.shape.stem for alias, seen in observations.items()})
 
 

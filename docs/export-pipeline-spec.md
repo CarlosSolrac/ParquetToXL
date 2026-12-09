@@ -721,7 +721,10 @@ The choice is recorded in `docs/decisions/2026-11-28-workbook-byte-counts.md`.
 An Excel memory experiment for 6-8 GiB of uncompressed workbook data is recorded in
 `docs/decisions/2026-12-04-excel-open-memory.md`; it did not establish a safe limit.
 The user selected 3 GiB of uncompressed ZIP member data per workbook as a target for 16 GiB
-computers. It is not yet validated as a safety guarantee or enforced by the pipeline.
+computers. It is not validated as a safety guarantee. **Planning against it built (2026-12-09):**
+`ProfileLimits` carries a soft band, a target and a ceiling on estimated uncompressed bytes, and
+allocation breaks workbooks on it; see `partitioning-spec.md`, "The byte band", and
+`docs/decisions/2026-12-09-workbook-byte-band.md`.
 JSON, Markdown and HTML renderers use stdlib only, with no template-engine dependency.
 `report_filename` spells the instant without colons, since these land on a Windows or SMB share
 where `12:00:00` in a name is refused. A failing run still publishes its report into `reports/`

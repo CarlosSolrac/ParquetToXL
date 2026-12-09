@@ -108,15 +108,22 @@ over chunks so the whole frame is never resident for it. Those tests stand on th
 
 ---
 
-## Workbook uncompressed-size target — selected, not enforced
-
-Step 1 of enforcing it is built: `pqx_excel.size` prices a sheet in bytes from per-column statistics
-(`docs/decisions/2026-12-07-workbook-byte-model.md`). Planning still does not use it.
+## Workbook uncompressed-size target — planned against, not checked after writing
 
 The user selected **3 GiB (3,221,225,472 bytes) of uncompressed ZIP member data per workbook**
-as the target for Excel on a 16 GiB computer. Reports record the actual uncompressed bytes after
-writing, but planning does not use this target and no warning or limit is enforced. It remains
-unvalidated as a 16 GiB safety guarantee; see `docs/decisions/2026-12-04-excel-open-memory.md`.
+as the target for Excel on a 16 GiB computer, with **4 GiB** as the ceiling of a soft band: a run
+landing between the two starts a new workbook. Planning enforces the band from per-sheet estimates
+(`pqx_excel.size`, `docs/decisions/2026-12-07-workbook-byte-model.md`,
+`docs/decisions/2026-12-09-workbook-byte-band.md`). It remains unvalidated as a 16 GiB safety
+guarantee; see `docs/decisions/2026-12-04-excel-open-memory.md`.
+
+Left:
+
+- **A post-write check.** Reports record the measured uncompressed bytes; nothing compares them with
+  the estimate or warns when a written workbook exceeds the ceiling.
+- **A sheet over the ceiling on its own** gets a workbook to itself and exceeds the band. Splitting
+  such a sheet by bytes would change `R_s`, which the cell budget alone derives today.
+- **The sidecar cost cache** is deferred: it saves nothing while every run reads every source.
 
 ---
 

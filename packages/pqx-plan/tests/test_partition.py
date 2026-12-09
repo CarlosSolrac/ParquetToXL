@@ -34,7 +34,7 @@ def _partitioning(**changes: Any) -> CalendarPartitioning:  # noqa: ANN401
 
 def _limits(rows: int = 100) -> ProfileLimits:
     """Ceilings where the row limit binds, so cases are stated in rows."""
-    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=10_000_000)
+    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
 
 
 def _labels(sheets: tuple[PlannedSheet, ...]) -> list[str]:

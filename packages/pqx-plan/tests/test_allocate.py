@@ -35,7 +35,7 @@ def _balanced(alias: str, rows: int) -> PlannedSheet:
 
 def _limits(rows: int, cells: int) -> ProfileLimits:
     """Profile limits with the given sheet and workbook ceilings."""
-    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=cells)
+    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=cells, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
 
 
 def test_balanced_workbooks_take_one_share_of_every_source_each() -> None:

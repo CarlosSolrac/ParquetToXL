@@ -101,7 +101,7 @@ def _plan(observations: Mapping[str, Observation], counts: Mapping[str, dict[Buc
 
 def test_a_plan_becomes_workbooks_and_a_manifest(tmp_path: Path) -> None:
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 30)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     named: tuple[NamedWorkbook, ...] = _plan(observations, {"sales": {PeriodKey("month", 2025, 1): 30}}, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
     scratch.mkdir(parents=True)
@@ -118,7 +118,7 @@ def test_a_plan_becomes_workbooks_and_a_manifest(tmp_path: Path) -> None:
 def test_every_row_reaches_exactly_one_sheet(tmp_path: Path) -> None:
     # Total and disjoint by construction: each sheet takes the next rows the plan asked for.
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 250)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=100, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=100, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     named: tuple[NamedWorkbook, ...] = _plan(observations, {"sales": {PeriodKey("month", 2025, 1): 250}}, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
     scratch.mkdir(parents=True)
@@ -135,7 +135,7 @@ def test_the_fragments_reassemble_into_the_whole_source(tmp_path: Path) -> None:
     from pqx_frame.hashing.binary_aggregate import BinaryAggregateHashedDataframe, DataFrameHasherBinaryAggregateHash
 
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 250)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=100, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=100, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     named: tuple[NamedWorkbook, ...] = _plan(observations, {"sales": {PeriodKey("month", 2025, 1): 250}}, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
     scratch.mkdir(parents=True)
@@ -151,7 +151,7 @@ def test_what_was_written_verifies_against_the_manifest_written_beside_it(tmp_pa
     # The project's whole claim, checked as one loop rather than as two halves that were never
     # put together.
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 120), "returns": _source(tmp_path, "returns", 40)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=50, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=50, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     counts: dict[str, dict[Bucket, int]] = {"sales": {PeriodKey("month", 2025, 1): 120}, "returns": {PeriodKey("month", 2025, 1): 40}}
     named: tuple[NamedWorkbook, ...] = _plan(observations, counts, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
@@ -168,7 +168,7 @@ def test_what_was_written_verifies_against_the_manifest_written_beside_it(tmp_pa
 
 def test_a_fan_in_workbook_holds_both_sources(tmp_path: Path) -> None:
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 10), "returns": _source(tmp_path, "returns", 5)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     counts: dict[str, dict[Bucket, int]] = {"sales": {PeriodKey("month", 2025, 1): 10}, "returns": {PeriodKey("month", 2025, 1): 5}}
     named: tuple[NamedWorkbook, ...] = _plan(observations, counts, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
@@ -182,7 +182,7 @@ def test_a_fan_in_workbook_holds_both_sources(tmp_path: Path) -> None:
 
 def test_an_undated_fragment_records_its_label(tmp_path: Path) -> None:
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 12)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     counts: dict[str, dict[Bucket, int]] = {"sales": {PeriodKey("month", 2025, 1): 9, UNDATED: 3}}
     named: tuple[NamedWorkbook, ...] = _plan(observations, counts, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
@@ -195,7 +195,7 @@ def test_an_undated_fragment_records_its_label(tmp_path: Path) -> None:
 
 def test_an_overflow_fragment_records_its_part_index(tmp_path: Path) -> None:
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 30)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=10, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=10, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     # All 30 rows in January and a capacity of 10: no grid from semesters down to months fits, so
     # the finest one is used anyway and January goes to the overflow rule.
     counts: dict[str, dict[Bucket, int]] = {"sales": {PeriodKey("month", 2025, 1): 30}}
@@ -213,7 +213,7 @@ def test_the_manifest_records_the_original_source_path_not_the_scratch_copy(tmp_
     # recording the staging path would make the pair describe a file deleted before verification
     # even starts.
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 5)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     named: tuple[NamedWorkbook, ...] = _plan(observations, {"sales": {PeriodKey("month", 2025, 1): 5}}, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
     scratch.mkdir(parents=True)
@@ -235,7 +235,7 @@ def test_the_conversion_is_pinned_in_the_manifest() -> None:
 
 def test_a_named_sheet_with_no_observation_is_a_wiring_mistake(tmp_path: Path) -> None:
     observations: dict[str, Observation] = {"sales": _source(tmp_path, "sales", 5)}
-    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000)
+    limits: ProfileLimits = ProfileLimits(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
     named: tuple[NamedWorkbook, ...] = _plan(observations, {"sales": {PeriodKey("month", 2025, 1): 5}}, limits, _naming())
     scratch: UPath = ZPath(str(tmp_path / "scratch"))
     scratch.mkdir(parents=True)

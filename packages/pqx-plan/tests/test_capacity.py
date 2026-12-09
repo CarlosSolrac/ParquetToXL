@@ -25,7 +25,7 @@ from pqx_plan.config import ProfileLimits
 
 def _limits(rows: int = 1_048_575, cells: int = 10_000_000) -> ProfileLimits:
     """The profile ceilings, with the spec's initial cell budget as the default."""
-    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=cells)
+    return ProfileLimits(max_data_rows_per_worksheet=rows, max_cells_per_workbook=cells, target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)
 
 
 # --------------------------------------------------------------------------------------

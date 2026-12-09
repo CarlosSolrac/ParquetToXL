@@ -27,7 +27,7 @@ import polars as pl
 
 from pqx_excel.writer import EXCEL_MAX_COLUMNS
 
-__all__ = ["ColumnCost", "column_costs", "estimate_sheet_bytes", "estimate_workbook_bytes"]
+__all__ = ["WORKBOOK_FIXED", "ColumnCost", "column_costs", "estimate_sheet_bytes", "estimate_workbook_bytes"]
 
 type CellKind = Literal["number", "text", "date", "datetime", "time", "empty"]
 """How a column's cells are written: ``empty`` is an all-null column, which writes no cells at all."""

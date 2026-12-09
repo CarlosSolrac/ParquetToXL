@@ -9,6 +9,10 @@ The packing itself is deliberately simple: append the next whole sheet if it fit
 budget, otherwise open the next workbook. It is deterministic ordered packing, not a claim of
 optimal packing, and it never splits a fitting sheet to fill a workbook's remaining capacity --
 which may leave capacity unused, and is what preserves meaningful calendar boundaries.
+
+An optional :class:`ByteBudget` adds a second trigger, the workbook's estimated uncompressed size.
+This package does not measure bytes -- that needs the frames and the writer's byte model -- so the
+caller passes one estimate per sheet and the constant every workbook carries.
 """
 
 from __future__ import annotations
@@ -22,7 +26,27 @@ from pqx_plan.capacity import CapacityError, SourceShape, balanced_split, minimu
 from pqx_plan.config import ProfileLimits
 from pqx_plan.partition import PlannedSheet, plan_balanced_sheets
 
-__all__ = ["AllocatedWorkbook", "allocate_balanced_workbooks", "allocate_workbooks", "order_profile_sheets"]
+__all__ = ["AllocatedWorkbook", "ByteBudget", "allocate_balanced_workbooks", "allocate_workbooks", "order_profile_sheets"]
+
+
+@dataclass(frozen=True, slots=True)
+class ByteBudget:
+    """The soft band on a workbook's estimated uncompressed bytes.
+
+    A band rather than a limit: a workbook that has *reached* ``target`` takes no further sheet, and
+    no sheet is added that would carry it *past* ``ceiling``. A sheet whose own estimate is over the
+    ceiling still gets a workbook to itself -- the cell budget, not this band, is what bounds a
+    sheet, and refusing the run would leave a valid source unexportable.
+
+    Attributes:
+        target: ``target_uncompressed_bytes_per_workbook``.
+        ceiling: ``max_uncompressed_bytes_per_workbook``.
+        fixed: The bytes every workbook carries before any sheet is added.
+    """
+
+    target: int
+    ceiling: int
+    fixed: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +121,7 @@ def order_profile_sheets(per_source: Sequence[tuple[int, Sequence[PlannedSheet]]
     return tuple(sheet for _, sheet in ranked)
 
 
-def allocate_balanced_workbooks(shapes: Sequence[SourceShape], limits: ProfileLimits) -> tuple[AllocatedWorkbook, ...]:
+def allocate_balanced_workbooks(shapes: Sequence[SourceShape], limits: ProfileLimits, *, at_least: int = 1) -> tuple[AllocatedWorkbook, ...]:
     """Spread every source evenly over the fewest workbooks, for ``balance_across: workbooks``.
 
     Packing is not sequential in this mode: workbook ``k`` holds the ``k``-th contiguous share of
@@ -109,6 +133,9 @@ def allocate_balanced_workbooks(shapes: Sequence[SourceShape], limits: ProfileLi
     Args:
         shapes: Every source the profile draws from, in profile order.
         limits: The profile's ceilings.
+        at_least: Spread over at least this many workbooks, for a caller that needs more than the
+            cell budget does -- the byte band. A count above the largest source's rows leaves the
+            surplus workbooks empty, and they are not produced.
 
     Returns:
         The workbooks, indexed from one.
@@ -116,7 +143,7 @@ def allocate_balanced_workbooks(shapes: Sequence[SourceShape], limits: ProfileLi
     Raises:
         CapacityError: No workbook count fits the cell budget.
     """
-    count: int = minimum_balanced_workbooks(shapes, limits)
+    count: int = max(minimum_balanced_workbooks(shapes, limits), at_least)
     per_workbook: list[list[PlannedSheet]] = [[] for _ in range(count)]
     shape: SourceShape
     for shape in shapes:
@@ -129,16 +156,27 @@ def allocate_balanced_workbooks(shapes: Sequence[SourceShape], limits: ProfileLi
     return tuple(AllocatedWorkbook(index=position + 1, sheets=tuple(sheets)) for position, sheets in enumerate(per_workbook) if sheets)
 
 
-def allocate_workbooks(sheets: Sequence[PlannedSheet], widths: Mapping[str, int], budget: int) -> tuple[AllocatedWorkbook, ...]:
+def allocate_workbooks(
+    sheets: Sequence[PlannedSheet],
+    widths: Mapping[str, int],
+    budget: int,
+    *,
+    byte_budget: ByteBudget | None = None,
+    sheet_bytes: Sequence[int] = (),
+) -> tuple[AllocatedWorkbook, ...]:
     """Pack sheets into workbooks in order, opening a new one whenever the next will not fit.
 
     Year boundaries alone do not force a new workbook, and an oversized year may span several.
-    **The budget is what triggers another workbook**, and nothing else.
+    **The budgets are what trigger another workbook**, and nothing else: the cell budget, and the
+    byte band when one is given.
 
     Args:
         sheets: Every sheet the profile produces, in final output order.
         widths: ``C_s`` per source alias.
         budget: ``max_cells_per_workbook``.
+        byte_budget: The byte band, or ``None`` to allocate by cells alone.
+        sheet_bytes: Each sheet's estimated uncompressed bytes, aligned with ``sheets``. Read only
+            when ``byte_budget`` is given.
 
     Returns:
         The workbooks, indexed from one. An empty sheet list produces no workbooks: there is
@@ -148,21 +186,34 @@ def allocate_workbooks(sheets: Sequence[PlannedSheet], widths: Mapping[str, int]
         CapacityError: One sheet does not fit an empty workbook. Planning used ``R_s``, which is
             derived from this same budget, so reaching this means the sheets were planned against
             different limits from the ones being allocated under.
+        ValueError: A byte band was given with a different number of estimates from sheets.
     """
+    message: str
+    if byte_budget is not None and len(sheet_bytes) != len(sheets):
+        message = f"{len(sheet_bytes)} byte estimates cannot describe {len(sheets)} sheets"
+        raise ValueError(message)
+    sizes: Sequence[int] = sheet_bytes if byte_budget is not None else (0,) * len(sheets)
+    fixed: int = byte_budget.fixed if byte_budget is not None else 0
     workbooks: list[AllocatedWorkbook] = []
     current: list[PlannedSheet] = []
     used: int = 0
+    used_bytes: int = fixed
     sheet: PlannedSheet
-    for sheet in sheets:
+    size: int
+    for sheet, size in zip(sheets, sizes, strict=True):
         cost: int = sheet_cells(widths[sheet.source_alias], sheet.rows)
         if cost > budget:
-            message: str = f"a sheet of {sheet.rows} rows from source {sheet.source_alias!r} costs {cost} cells, over the whole workbook budget of {budget}; it was planned against different limits"
+            message = f"a sheet of {sheet.rows} rows from source {sheet.source_alias!r} costs {cost} cells, over the whole workbook budget of {budget}; it was planned against different limits"
             raise CapacityError(message)
-        if current and used + cost > budget:
+        full: bool = used + cost > budget
+        if byte_budget is not None:
+            full = full or used_bytes >= byte_budget.target or used_bytes + size > byte_budget.ceiling
+        if current and full:
             workbooks.append(AllocatedWorkbook(index=len(workbooks) + 1, sheets=tuple(current)))
-            current, used = [], 0
+            current, used, used_bytes = [], 0, fixed
         current.append(sheet)
         used += cost
+        used_bytes += size
     if current:
         workbooks.append(AllocatedWorkbook(index=len(workbooks) + 1, sheets=tuple(current)))
     return tuple(workbooks)

@@ -63,7 +63,7 @@ def _document(tmp_path: Path) -> dict[str, Any]:
             {
                 "name": "annual",
                 "output_subdirectory": "annual",
-                "limits": {"max_data_rows_per_worksheet": 1000, "max_cells_per_workbook": 10_000_000},
+                "limits": {"max_data_rows_per_worksheet": 1000, "max_cells_per_workbook": 10_000_000, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None},
                 "partitioning": {
                     "algorithm": "calendar_greedy",
                     "base_period": "year",
@@ -634,7 +634,7 @@ def test_a_profile_that_cannot_be_planned_is_refused_without_stopping_the_others
     # A profile whose output names collide is refused on its own, so a configuration with one such
     # profile still exports the rest. Balanced sheets share a name unless `sheet_collision` suffixes.
     document: dict[str, Any] = _document(tmp_path)
-    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 200}
+    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 200, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None}
     document["profiles"][0]["partitioning"] = {"algorithm": "balanced", "balance_across": "worksheets"}
     document["profiles"][0]["naming"]["sheet_collision"] = "error"
     sheet: dict[str, Any]
@@ -708,7 +708,7 @@ def test_verify_reports_a_source_whose_fragments_no_longer_add_up(tmp_path: Path
     # fragment that remains is individually valid -- so the reassembly verdict is the only thing
     # that names the problem.
     document: dict[str, Any] = _document(tmp_path)
-    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 10_000}
+    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 10_000, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None}
     config: Path = tmp_path / "export.json"
     config.write_text(json.dumps(document), encoding="utf-8")
     _invoke(tmp_path, "run", config=config)

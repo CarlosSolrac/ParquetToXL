@@ -55,7 +55,9 @@ can repeatedly produce an annual review, a monthly view, or balanced delivery fi
     {
       "name": "annual_review",
       "output_subdirectory": "annual_review",
-      "limits": { "max_data_rows_per_worksheet": 1048575, "max_cells_per_workbook": 10000000 },
+      "limits": { "max_data_rows_per_worksheet": 1048575, "max_cells_per_workbook": 10000000,
+                  "target_uncompressed_bytes_per_workbook": 3221225472,
+                  "max_uncompressed_bytes_per_workbook": 4294967296 },
       "partitioning": {
         "algorithm": "calendar_greedy", "base_period": "year", "period_order": "ascending",
         "year_split_months": [6, 4, 3, 2, 1],
@@ -128,6 +130,22 @@ a universal cells-to-memory conversion.
 nulls, plus headers. This deliberately matches this project's `value_count` convention, which
 includes nulls. V1 exports all source columns in source order and writes exactly one header row
 per sheet, with no index or title rows.
+
+### The byte band
+
+**Added 2026-12-09.** Cells do not price text: a million cells of long unique strings is many times
+the bytes of a million numbers. `target_uncompressed_bytes_per_workbook` and
+`max_uncompressed_bytes_per_workbook` bound each workbook's *estimated* uncompressed ZIP member
+bytes, priced per sheet by `pqx_excel.size` from the rows that sheet will actually hold. Both are
+required and nullable, and set together or not at all; `null` turns the band off.
+
+It is a band, not a limit. During sequential allocation a workbook that has reached the target takes
+no further sheet, and no sheet is added that would carry it past the ceiling. A sheet estimated over
+the ceiling on its own still gets a workbook to itself: the cell budget is what bounds a sheet, and
+the band only decides where workbooks break. The single-sheet shortcut is taken only when the whole
+export also fits one banded workbook. Under `balanced` with `balance_across: workbooks`, the count
+starts at the larger of the cell minimum and the estimated total over the target, and grows until
+the largest workbook is at or below the ceiling, or every share is down to one row.
 
 ### Per-source capacity
 

@@ -28,7 +28,9 @@
       "output_subdirectory": "tight_limits",
       "limits": {
         "max_data_rows_per_worksheet": 400,
-        "max_cells_per_workbook": 4000
+        "max_cells_per_workbook": 4000,
+        "target_uncompressed_bytes_per_workbook": null,
+        "max_uncompressed_bytes_per_workbook": null
       },
       "partitioning": {
         "algorithm": "calendar_greedy",

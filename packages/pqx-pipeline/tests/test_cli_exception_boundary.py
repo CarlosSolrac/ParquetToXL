@@ -51,7 +51,7 @@ def _profile_definition(name: str, source_alias: str) -> dict[str, Any]:
     return {
         "name": name,
         "output_subdirectory": name,
-        "limits": {"max_data_rows_per_worksheet": 100, "max_cells_per_workbook": 10_000},
+        "limits": {"max_data_rows_per_worksheet": 100, "max_cells_per_workbook": 10_000, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None},
         "partitioning": {
             "algorithm": "calendar_greedy",
             "base_period": "year",

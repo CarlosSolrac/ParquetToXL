@@ -121,6 +121,16 @@ def _check_source_token_rule(profile: ProfileSettings) -> Iterator[str]:
             yield f"profile {profile.name!r} has {len(profile.sheets)} sheets, so its {label} template {template!r} must contain {{source}}; without it every source renders the same name"
 
 
+def _check_byte_band(profile: ProfileSettings) -> Iterator[str]:
+    """Yield a finding when the byte target and ceiling are not both set, or the target exceeds the ceiling."""
+    target: int | None = profile.limits.target_uncompressed_bytes_per_workbook
+    ceiling: int | None = profile.limits.max_uncompressed_bytes_per_workbook
+    if (target is None) != (ceiling is None):
+        yield f"profile {profile.name!r} sets only one of target_uncompressed_bytes_per_workbook and max_uncompressed_bytes_per_workbook; set both, or neither"
+    elif target is not None and ceiling is not None and target > ceiling:
+        yield f"profile {profile.name!r} has target_uncompressed_bytes_per_workbook {target} above max_uncompressed_bytes_per_workbook {ceiling}"
+
+
 def _check_sheet(config: ExportConfig, profile: ProfileSettings, index: int, sheet: SheetSettings) -> Iterator[str]:
     """Yield findings for one sheet: its alias, its partition column, and its sort keys."""
     where: str = f"profile {profile.name!r} sheet {index}"
@@ -166,6 +176,7 @@ def _check_profile(config: ExportConfig, profile: ProfileSettings) -> Iterator[s
     yield from _check_template("worksheet", profile.naming.worksheet, WORKSHEET_TOKENS)
     yield from _check_template("overflow_worksheet", profile.naming.overflow_worksheet, OVERFLOW_TOKENS)
     yield from _check_source_token_rule(profile)
+    yield from _check_byte_band(profile)
 
     index: int
     sheet: SheetSettings

@@ -162,15 +162,23 @@ class SheetSettings(ConfigurationModel, extra="forbid", frozen=True):
 
 
 class ProfileLimits(ConfigurationModel, extra="forbid", frozen=True):
-    """The two planning ceilings, both enforced and neither an Excel memory guarantee.
+    """The planning ceilings. None is an Excel memory guarantee.
 
     ``max_cells_per_workbook`` counts every exported position, nulls included, plus one header row
     per worksheet, summed across every sheet in the workbook. That matches this project's
     ``value_count`` convention, which also includes nulls.
+
+    The two byte fields bound a workbook's *estimated* uncompressed ZIP member bytes, priced by
+    :mod:`pqx_excel.size`. They form a band rather than a line: a workbook that has reached
+    ``target_uncompressed_bytes_per_workbook`` takes no more sheets, and no sheet is added that
+    would carry it past ``max_uncompressed_bytes_per_workbook``. A sheet larger than the ceiling on
+    its own gets a workbook to itself. Both are ``null`` or both are set; ``null`` turns the band off.
     """
 
     max_data_rows_per_worksheet: int = Field(ge=1, le=EXCEL_MAX_DATA_ROWS)
     max_cells_per_workbook: int = Field(ge=1)
+    target_uncompressed_bytes_per_workbook: int | None = Field(ge=1)
+    max_uncompressed_bytes_per_workbook: int | None = Field(ge=1)
 
 
 class BalancedPartitioning(ConfigurationModel, extra="forbid", frozen=True):

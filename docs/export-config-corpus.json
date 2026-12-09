@@ -46,7 +46,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -138,7 +140,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -231,7 +235,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "balanced",
@@ -313,7 +319,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "balanced",
@@ -396,7 +404,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -488,7 +498,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -580,7 +592,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -672,7 +686,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -764,7 +780,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -856,7 +874,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_periods",
@@ -948,7 +968,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1040,7 +1062,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1132,7 +1156,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1222,7 +1248,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1314,7 +1342,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1408,7 +1438,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1502,7 +1534,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1595,7 +1629,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1690,7 +1726,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1786,7 +1824,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1878,7 +1918,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -1966,7 +2008,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "balanced",
@@ -2048,7 +2092,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2150,7 +2196,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2243,7 +2291,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2334,7 +2384,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2426,7 +2478,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2518,7 +2572,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2610,7 +2666,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2702,7 +2760,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2793,7 +2853,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2885,7 +2947,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -2977,7 +3041,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3068,7 +3134,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3160,7 +3228,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3252,7 +3322,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3326,7 +3398,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3451,7 +3525,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3538,7 +3614,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3630,7 +3708,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3722,7 +3802,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3815,7 +3897,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -3907,7 +3991,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4000,7 +4086,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4093,7 +4181,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4187,7 +4277,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4281,7 +4373,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4373,7 +4467,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4468,7 +4564,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4564,7 +4662,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4659,7 +4759,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4751,7 +4853,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4843,7 +4947,9 @@
             "output_subdirectory": "",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -4935,7 +5041,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5010,7 +5118,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 0,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5102,7 +5212,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048576,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5194,7 +5306,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 0
+              "max_cells_per_workbook": 0,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5330,6 +5444,287 @@
       }
     },
     {
+      "id": "byte_band_off",
+      "reason": "null byte limits turn the band off, which is a stated choice",
+      "structurally_valid": true,
+      "semantic_only": false,
+      "expected_findings": 0,
+      "dialect_divergence": false,
+      "document": {
+        "config_version": 1,
+        "config_id": "0f7c1a94-3b52-4c8e-9a1d-6e2f0b5d7c33",
+        "config_modified_utc": "2026-09-13T16:04:11Z",
+        "output_directory": "az://exports/monthly",
+        "sidecar_location": {
+          "kind": "beside_source"
+        },
+        "scratch_root": null,
+        "excel": {
+          "writer": "rustpy-xlsxwriter",
+          "options": {}
+        },
+        "sources": {
+          "sales": {
+            "path": "../data/sales.parquet",
+            "date_columns": {
+              "transaction_date": {
+                "type": "date"
+              }
+            }
+          },
+          "returns": {
+            "path": "../data/returns.parquet",
+            "date_columns": {
+              "returned_on": {
+                "type": "int",
+                "format": "YYYYMMDD"
+              }
+            }
+          }
+        },
+        "profiles": [
+          {
+            "name": "annual_review",
+            "output_subdirectory": "annual_review",
+            "limits": {
+              "max_data_rows_per_worksheet": 1048575,
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": null,
+              "max_uncompressed_bytes_per_workbook": null
+            },
+            "partitioning": {
+              "algorithm": "calendar_greedy",
+              "base_period": "year",
+              "period_order": "ascending",
+              "year_split_months": [
+                6,
+                4,
+                3,
+                2,
+                1
+              ],
+              "oversized_period": "balanced_rows",
+              "null_dates": "separate"
+            },
+            "naming": {
+              "workbook": "{profile}_{period_label}_{workbook_index:03d}.xlsx",
+              "worksheet": "{source} {period_label}",
+              "single_worksheet": "{source} Data",
+              "overflow_worksheet": "{source} {period_label}_p{part_index:02d}",
+              "month_format": "numeric",
+              "worksheet_prefix": "",
+              "sheet_collision": "error"
+            },
+            "sheets": [
+              {
+                "source": "sales",
+                "partition_column": "transaction_date",
+                "sort": [
+                  {
+                    "column": "customer_id",
+                    "direction": "ascending",
+                    "nulls": "last"
+                  }
+                ]
+              },
+              {
+                "source": "returns",
+                "partition_column": "returned_on",
+                "sort": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "byte_target_zero",
+      "reason": "a zero-byte target would start a workbook for every sheet",
+      "structurally_valid": false,
+      "semantic_only": false,
+      "expected_findings": 0,
+      "dialect_divergence": false,
+      "document": {
+        "config_version": 1,
+        "config_id": "0f7c1a94-3b52-4c8e-9a1d-6e2f0b5d7c33",
+        "config_modified_utc": "2026-09-13T16:04:11Z",
+        "output_directory": "az://exports/monthly",
+        "sidecar_location": {
+          "kind": "beside_source"
+        },
+        "scratch_root": null,
+        "excel": {
+          "writer": "rustpy-xlsxwriter",
+          "options": {}
+        },
+        "sources": {
+          "sales": {
+            "path": "../data/sales.parquet",
+            "date_columns": {
+              "transaction_date": {
+                "type": "date"
+              }
+            }
+          },
+          "returns": {
+            "path": "../data/returns.parquet",
+            "date_columns": {
+              "returned_on": {
+                "type": "int",
+                "format": "YYYYMMDD"
+              }
+            }
+          }
+        },
+        "profiles": [
+          {
+            "name": "annual_review",
+            "output_subdirectory": "annual_review",
+            "limits": {
+              "max_data_rows_per_worksheet": 1048575,
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 0,
+              "max_uncompressed_bytes_per_workbook": 4294967296
+            },
+            "partitioning": {
+              "algorithm": "calendar_greedy",
+              "base_period": "year",
+              "period_order": "ascending",
+              "year_split_months": [
+                6,
+                4,
+                3,
+                2,
+                1
+              ],
+              "oversized_period": "balanced_rows",
+              "null_dates": "separate"
+            },
+            "naming": {
+              "workbook": "{profile}_{period_label}_{workbook_index:03d}.xlsx",
+              "worksheet": "{source} {period_label}",
+              "single_worksheet": "{source} Data",
+              "overflow_worksheet": "{source} {period_label}_p{part_index:02d}",
+              "month_format": "numeric",
+              "worksheet_prefix": "",
+              "sheet_collision": "error"
+            },
+            "sheets": [
+              {
+                "source": "sales",
+                "partition_column": "transaction_date",
+                "sort": [
+                  {
+                    "column": "customer_id",
+                    "direction": "ascending",
+                    "nulls": "last"
+                  }
+                ]
+              },
+              {
+                "source": "returns",
+                "partition_column": "returned_on",
+                "sort": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_byte_ceiling",
+      "reason": "turning the band off is written down as null, never left out",
+      "structurally_valid": false,
+      "semantic_only": false,
+      "expected_findings": 0,
+      "dialect_divergence": false,
+      "document": {
+        "config_version": 1,
+        "config_id": "0f7c1a94-3b52-4c8e-9a1d-6e2f0b5d7c33",
+        "config_modified_utc": "2026-09-13T16:04:11Z",
+        "output_directory": "az://exports/monthly",
+        "sidecar_location": {
+          "kind": "beside_source"
+        },
+        "scratch_root": null,
+        "excel": {
+          "writer": "rustpy-xlsxwriter",
+          "options": {}
+        },
+        "sources": {
+          "sales": {
+            "path": "../data/sales.parquet",
+            "date_columns": {
+              "transaction_date": {
+                "type": "date"
+              }
+            }
+          },
+          "returns": {
+            "path": "../data/returns.parquet",
+            "date_columns": {
+              "returned_on": {
+                "type": "int",
+                "format": "YYYYMMDD"
+              }
+            }
+          }
+        },
+        "profiles": [
+          {
+            "name": "annual_review",
+            "output_subdirectory": "annual_review",
+            "limits": {
+              "max_data_rows_per_worksheet": 1048575,
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472
+            },
+            "partitioning": {
+              "algorithm": "calendar_greedy",
+              "base_period": "year",
+              "period_order": "ascending",
+              "year_split_months": [
+                6,
+                4,
+                3,
+                2,
+                1
+              ],
+              "oversized_period": "balanced_rows",
+              "null_dates": "separate"
+            },
+            "naming": {
+              "workbook": "{profile}_{period_label}_{workbook_index:03d}.xlsx",
+              "worksheet": "{source} {period_label}",
+              "single_worksheet": "{source} Data",
+              "overflow_worksheet": "{source} {period_label}_p{part_index:02d}",
+              "month_format": "numeric",
+              "worksheet_prefix": "",
+              "sheet_collision": "error"
+            },
+            "sheets": [
+              {
+                "source": "sales",
+                "partition_column": "transaction_date",
+                "sort": [
+                  {
+                    "column": "customer_id",
+                    "direction": "ascending",
+                    "nulls": "last"
+                  }
+                ]
+              },
+              {
+                "source": "returns",
+                "partition_column": "returned_on",
+                "sort": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "balanced_with_a_calendar_grid",
       "reason": "balanced consults no date, so it declares no grid",
       "structurally_valid": false,
@@ -5374,7 +5769,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "balanced",
@@ -5467,7 +5864,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5558,7 +5957,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "round_robin",
@@ -5650,7 +6051,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5739,7 +6142,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5829,7 +6234,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -5915,7 +6322,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6007,7 +6416,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6099,7 +6510,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6191,7 +6604,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6282,7 +6697,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6368,7 +6785,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6455,7 +6874,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6535,7 +6956,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6616,7 +7039,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6697,7 +7122,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6778,7 +7205,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6859,7 +7288,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -6940,7 +7371,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "balanced",
@@ -7017,11 +7450,201 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
               "base_period": "year-month-day",
+              "period_order": "ascending",
+              "year_split_months": [
+                6,
+                4,
+                3,
+                2,
+                1
+              ],
+              "oversized_period": "balanced_rows",
+              "null_dates": "separate"
+            },
+            "naming": {
+              "workbook": "{profile}_{period_label}_{workbook_index:03d}.xlsx",
+              "worksheet": "{source} {period_label}",
+              "single_worksheet": "{source} Data",
+              "overflow_worksheet": "{source} {period_label}_p{part_index:02d}",
+              "month_format": "numeric",
+              "worksheet_prefix": "",
+              "sheet_collision": "error"
+            },
+            "sheets": [
+              {
+                "source": "sales",
+                "partition_column": "transaction_date",
+                "sort": [
+                  {
+                    "column": "customer_id",
+                    "direction": "ascending",
+                    "nulls": "last"
+                  }
+                ]
+              },
+              {
+                "source": "returns",
+                "partition_column": "returned_on",
+                "sort": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "byte_target_without_ceiling",
+      "reason": "half a band is neither on nor off",
+      "structurally_valid": true,
+      "semantic_only": true,
+      "expected_findings": 1,
+      "dialect_divergence": false,
+      "document": {
+        "config_version": 1,
+        "config_id": "0f7c1a94-3b52-4c8e-9a1d-6e2f0b5d7c33",
+        "config_modified_utc": "2026-09-13T16:04:11Z",
+        "output_directory": "az://exports/monthly",
+        "sidecar_location": {
+          "kind": "beside_source"
+        },
+        "scratch_root": null,
+        "excel": {
+          "writer": "rustpy-xlsxwriter",
+          "options": {}
+        },
+        "sources": {
+          "sales": {
+            "path": "../data/sales.parquet",
+            "date_columns": {
+              "transaction_date": {
+                "type": "date"
+              }
+            }
+          },
+          "returns": {
+            "path": "../data/returns.parquet",
+            "date_columns": {
+              "returned_on": {
+                "type": "int",
+                "format": "YYYYMMDD"
+              }
+            }
+          }
+        },
+        "profiles": [
+          {
+            "name": "annual_review",
+            "output_subdirectory": "annual_review",
+            "limits": {
+              "max_data_rows_per_worksheet": 1048575,
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": null
+            },
+            "partitioning": {
+              "algorithm": "calendar_greedy",
+              "base_period": "year",
+              "period_order": "ascending",
+              "year_split_months": [
+                6,
+                4,
+                3,
+                2,
+                1
+              ],
+              "oversized_period": "balanced_rows",
+              "null_dates": "separate"
+            },
+            "naming": {
+              "workbook": "{profile}_{period_label}_{workbook_index:03d}.xlsx",
+              "worksheet": "{source} {period_label}",
+              "single_worksheet": "{source} Data",
+              "overflow_worksheet": "{source} {period_label}_p{part_index:02d}",
+              "month_format": "numeric",
+              "worksheet_prefix": "",
+              "sheet_collision": "error"
+            },
+            "sheets": [
+              {
+                "source": "sales",
+                "partition_column": "transaction_date",
+                "sort": [
+                  {
+                    "column": "customer_id",
+                    "direction": "ascending",
+                    "nulls": "last"
+                  }
+                ]
+              },
+              {
+                "source": "returns",
+                "partition_column": "returned_on",
+                "sort": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "byte_target_above_ceiling",
+      "reason": "a target the ceiling forbids reaching",
+      "structurally_valid": true,
+      "semantic_only": true,
+      "expected_findings": 1,
+      "dialect_divergence": false,
+      "document": {
+        "config_version": 1,
+        "config_id": "0f7c1a94-3b52-4c8e-9a1d-6e2f0b5d7c33",
+        "config_modified_utc": "2026-09-13T16:04:11Z",
+        "output_directory": "az://exports/monthly",
+        "sidecar_location": {
+          "kind": "beside_source"
+        },
+        "scratch_root": null,
+        "excel": {
+          "writer": "rustpy-xlsxwriter",
+          "options": {}
+        },
+        "sources": {
+          "sales": {
+            "path": "../data/sales.parquet",
+            "date_columns": {
+              "transaction_date": {
+                "type": "date"
+              }
+            }
+          },
+          "returns": {
+            "path": "../data/returns.parquet",
+            "date_columns": {
+              "returned_on": {
+                "type": "int",
+                "format": "YYYYMMDD"
+              }
+            }
+          }
+        },
+        "profiles": [
+          {
+            "name": "annual_review",
+            "output_subdirectory": "annual_review",
+            "limits": {
+              "max_data_rows_per_worksheet": 1048575,
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 5000000000,
+              "max_uncompressed_bytes_per_workbook": 4294967296
+            },
+            "partitioning": {
+              "algorithm": "calendar_greedy",
+              "base_period": "year",
               "period_order": "ascending",
               "year_split_months": [
                 6,
@@ -7109,7 +7732,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7201,7 +7826,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7293,7 +7920,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7385,7 +8014,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7477,7 +8108,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7569,7 +8202,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7661,7 +8296,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7750,7 +8387,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7839,7 +8478,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -7931,7 +8572,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8012,7 +8655,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8104,7 +8749,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8196,7 +8843,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8245,7 +8894,9 @@
             "output_subdirectory": "other",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8337,7 +8988,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8386,7 +9039,9 @@
             "output_subdirectory": "annual_review/",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8469,7 +9124,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8561,7 +9218,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",
@@ -8653,7 +9312,9 @@
             "output_subdirectory": "annual_review",
             "limits": {
               "max_data_rows_per_worksheet": 1048575,
-              "max_cells_per_workbook": 10000000
+              "max_cells_per_workbook": 10000000,
+              "target_uncompressed_bytes_per_workbook": 3221225472,
+              "max_uncompressed_bytes_per_workbook": 4294967296
             },
             "partitioning": {
               "algorithm": "calendar_greedy",

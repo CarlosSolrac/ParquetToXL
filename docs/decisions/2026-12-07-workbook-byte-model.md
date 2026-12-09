@@ -32,6 +32,12 @@ every converted dtype. Not modelled: control characters XML escapes beyond `& < 
 
 ## Remaining
 
-Sidecar field for per-bucket costs; `max_uncompressed_bytes_per_workbook` and a per-source bytes
-ceiling in `ProfileLimits`; planner enforcement; the post-write check against the measured
-`uncompressed_bytes`; `balanced` wiring with the `Data` label.
+The post-write check against the measured `uncompressed_bytes`; the sidecar field for per-bucket
+costs, which is not yet justified (see below). Built since: `balanced` wiring with the `Data` label
+(`2026-12-08-balanced-wired-into-a-run.md`), and the byte band in `ProfileLimits` with planner
+enforcement (`2026-12-09-workbook-byte-band.md`). A per-source bytes ceiling was folded into the
+band: a sheet is bounded by cells, and the band only decides where workbooks break.
+
+A per-bucket cost cache in the sidecar saves nothing today: every run that plans reads and converts
+each source in full, and pricing the converted frame costs a fraction of that read. It earns its
+place only if a plan-without-read path is ever built.

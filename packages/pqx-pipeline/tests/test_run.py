@@ -66,7 +66,7 @@ def _config(tmp_path: Path, **changes: Any) -> ExportConfig:  # noqa: ANN401
             {
                 "name": "annual",
                 "output_subdirectory": "annual",
-                "limits": {"max_data_rows_per_worksheet": 1000, "max_cells_per_workbook": 10_000_000},
+                "limits": {"max_data_rows_per_worksheet": 1000, "max_cells_per_workbook": 10_000_000, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None},
                 "partitioning": {
                     "algorithm": "calendar_greedy",
                     "base_period": "year",
@@ -401,7 +401,7 @@ def _tight(tmp_path: Path, **profile_changes: Any) -> ExportConfig:  # noqa: ANN
     """The same configuration with limits too small for the shortcut."""
     config: ExportConfig = _config(tmp_path)
     document: dict[str, Any] = json.loads(config.model_dump_json())
-    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 100}
+    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 100, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None}
     document["profiles"][0].update(profile_changes)
     return ExportConfig.model_validate(document)
 
@@ -441,7 +441,7 @@ def _balanced_config(tmp_path: Path, across: str) -> ExportConfig:
     """A configuration too tight for the shortcut, planned by a balanced algorithm."""
     config: ExportConfig = _config(tmp_path)
     document: dict[str, Any] = json.loads(config.model_dump_json())
-    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 100}
+    document["profiles"][0]["limits"] = {"max_data_rows_per_worksheet": 6, "max_cells_per_workbook": 100, "target_uncompressed_bytes_per_workbook": None, "max_uncompressed_bytes_per_workbook": None}
     document["profiles"][0]["partitioning"] = {"algorithm": "balanced", "balance_across": across}
     document["profiles"][0]["naming"]["sheet_collision"] = "suffix"
     sheet: dict[str, Any]
@@ -493,6 +493,68 @@ def test_a_balanced_profile_that_fits_one_workbook_still_runs(tmp_path: Path) ->
     assert outcome.valid
     assert outcome.manifest is not None
     assert all(fragment.period_label is None for source in outcome.manifest.sources for fragment in source.fragments)
+
+
+# --------------------------------------------------------------------------------------
+# The byte band
+# --------------------------------------------------------------------------------------
+
+
+def _banded(config: ExportConfig, target: int, ceiling: int) -> ExportConfig:
+    """The same configuration with a byte band on its profile."""
+    document: dict[str, Any] = json.loads(config.model_dump_json())
+    document["profiles"][0]["limits"]["target_uncompressed_bytes_per_workbook"] = target
+    document["profiles"][0]["limits"]["max_uncompressed_bytes_per_workbook"] = ceiling
+    return ExportConfig.model_validate(document)
+
+
+def _preview(config: ExportConfig, tmp_path: Path) -> Preview:
+    """Plan the profile without publishing."""
+    return preview_profile(config, config.profiles[0], run_id=RUN_ID, instants=INSTANTS, options=RunOptions(scratch_root=ZPath(str(tmp_path / "scratch"))))
+
+
+def test_a_band_wide_enough_for_everything_keeps_the_shortcut(tmp_path: Path) -> None:
+    preview: Preview = _preview(_banded(_config(tmp_path), 1_000_000, 2_000_000), tmp_path)
+    assert len(preview.produced.named) == 1
+    assert all(named.sheet.kind == "single" for named in preview.produced.named[0].sheets)
+
+
+def test_a_band_the_whole_export_overflows_declines_the_shortcut_and_splits_by_bytes(tmp_path: Path) -> None:
+    # Every workbook carries more fixed bytes than this target, so each one takes a single sheet.
+    config: ExportConfig = _banded(_config(tmp_path), 1, 1)
+    preview: Preview = _preview(config, tmp_path)
+    assert len(preview.produced.named) == 2
+    assert all(len(book.sheets) == 1 and book.sheets[0].sheet.kind != "single" for book in preview.produced.named)
+    outcome: RunOutcome = run_profile(config, config.profiles[0], run_id=RUN_ID, instants=INSTANTS, options=RunOptions(scratch_root=ZPath(str(tmp_path / "scratch"))))
+    assert outcome.valid, outcome.report.failure
+    assert outcome.manifest is not None
+    source: Any
+    for source in outcome.manifest.sources:
+        assert sum(fragment.row_count for fragment in source.fragments) == source.expected_row_count
+
+
+def test_balanced_workbooks_under_a_wide_band_keep_the_cell_count(tmp_path: Path) -> None:
+    unbanded: Preview = _preview(_balanced_config(tmp_path, "workbooks"), tmp_path)
+    banded: Preview = _preview(_banded(_balanced_config(tmp_path, "workbooks"), 1_000_000, 1_000_000), tmp_path)
+    assert len(banded.produced.named) == len(unbanded.produced.named)
+
+
+def test_balanced_workbooks_grow_past_the_first_estimate_until_the_largest_fits(tmp_path: Path) -> None:
+    # The first count tried ignores the fixed bytes every workbook carries: eight thousand bytes of
+    # data under a 17,500-byte target suggests one workbook, which with its fixed bytes is over the
+    # ceiling. Two fit.
+    document: dict[str, Any] = json.loads(_balanced_config(tmp_path, "workbooks").model_dump_json())
+    document["profiles"][0]["limits"].update(max_data_rows_per_worksheet=1000, max_cells_per_workbook=10_000_000)
+    preview: Preview = _preview(_banded(ExportConfig.model_validate(document), 17_500, 17_500), tmp_path)
+    assert len(preview.produced.named) == 2
+
+
+def test_balanced_workbooks_split_further_until_shares_reach_a_single_row(tmp_path: Path) -> None:
+    # No workbook fits a one-byte ceiling, so the count grows until no split can help: one row of
+    # the tallest source per workbook.
+    preview: Preview = _preview(_banded(_balanced_config(tmp_path, "workbooks"), 1, 1), tmp_path)
+    assert len(preview.produced.named) == 40
+    assert all(named.sheet.rows == 1 for book in preview.produced.named for named in book.sheets)
 
 
 # --------------------------------------------------------------------------------------

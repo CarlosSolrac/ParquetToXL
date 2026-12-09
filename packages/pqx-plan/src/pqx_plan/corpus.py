@@ -43,7 +43,12 @@ BASE: dict[str, Any] = {
         {
             "name": "annual_review",
             "output_subdirectory": "annual_review",
-            "limits": {"max_data_rows_per_worksheet": 1048575, "max_cells_per_workbook": 10000000},
+            "limits": {
+                "max_data_rows_per_worksheet": 1048575,
+                "max_cells_per_workbook": 10000000,
+                "target_uncompressed_bytes_per_workbook": 3221225472,
+                "max_uncompressed_bytes_per_workbook": 4294967296,
+            },
             "partitioning": {
                 "algorithm": "calendar_greedy",
                 "base_period": "year",
@@ -268,6 +273,9 @@ INVALID: list[Case] = [
     Case("row_limit_over_excel", "1,048,576 rows leaves no room for the header", False, _limits(max_data_rows_per_worksheet=1048576)),
     Case("cell_budget_zero", "a budget of zero cells fits no header", False, _limits(max_cells_per_workbook=0)),
     Case("missing_limits", "the ceilings are explicit, never defaulted", False, _drop(("profiles", 0, "limits"))),
+    Case("byte_band_off", "null byte limits turn the band off, which is a stated choice", True, _limits(target_uncompressed_bytes_per_workbook=None, max_uncompressed_bytes_per_workbook=None)),
+    Case("byte_target_zero", "a zero-byte target would start a workbook for every sheet", False, _limits(target_uncompressed_bytes_per_workbook=0)),
+    Case("missing_byte_ceiling", "turning the band off is written down as null, never left out", False, _drop(("profiles", 0, "limits", "max_uncompressed_bytes_per_workbook"))),
     Case("balanced_with_a_calendar_grid", "balanced consults no date, so it declares no grid", False, _partitioning(algorithm="balanced", balance_across="worksheets")),
     Case("calendar_missing_null_dates", "what happens to null dates is stated, never defaulted", False, _drop(("profiles", 0, "partitioning", "null_dates"))),
     Case("unknown_algorithm", "an unlisted partitioning algorithm", False, _partitioning(algorithm="round_robin")),
@@ -353,6 +361,8 @@ SEMANTIC: list[Case] = [
         semantic=True,
         findings=1,
     ),
+    Case("byte_target_without_ceiling", "half a band is neither on nor off", True, _limits(max_uncompressed_bytes_per_workbook=None), semantic=True, findings=1),
+    Case("byte_target_above_ceiling", "a target the ceiling forbids reaching", True, _limits(target_uncompressed_bytes_per_workbook=5_000_000_000), semantic=True, findings=1),
     Case("worksheet_template_without_source", "two sheets rendering one name", True, _naming(worksheet="{period_label}"), semantic=True, findings=1),
     Case("overflow_template_without_source", "the same rule on the overflow template", True, _naming(overflow_worksheet="{period_label}_p{part_index:02d}"), semantic=True, findings=1),
     Case("unknown_template_token", "a token nothing will substitute", True, _naming(workbook="{profile}_{quarter}.xlsx"), semantic=True, findings=1),
