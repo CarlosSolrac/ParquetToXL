@@ -44,9 +44,10 @@ from pqx_sidecar.store import sidecar_path
 from pqx_staging.lease import acquire_lease, release_lease, require_lease
 from pqx_staging.scratch import DEFAULT_OUTPUT_ALLOWANCE, require_free_space, required_bytes, scratch_directory
 from pqx_staging.transfer import copy_file, delete_names, list_names, publish_files
-from pqx_verify.fragments import ManifestVerdict, verify_manifest
+from pqx_verify.fragments import ManifestVerdict, SourceVerdict, seal_source, verify_manifest
 
 from pqx_pipeline.bucketing import bucket_arrangement, sort_arrangement
+from pqx_pipeline.hash_passes import HashPasses
 from pqx_pipeline.ingest import Observation, build_sidecar, observe, read_parquet
 from pqx_pipeline.locations import REPORTS_DIRECTORY, keep_set, manifest_path, receipt_path
 from pqx_pipeline.staleness import ProfileStaleness, SourceStaleness, excel_stale, read_receipt, sidecar_stale
@@ -103,6 +104,7 @@ class RunOptions:
         scratch_root: Where to work. ``None`` takes the platform's temporary directory.
         keep_scratch: Leave the scratch directory in place, for debugging a failed run.
         output_allowance: Bytes to leave free for the workbooks, over and above the sources.
+        hashes: Which optional hashing passes to perform. The default is the production setting.
     """
 
     force: bool = False
@@ -110,6 +112,7 @@ class RunOptions:
     scratch_root: UPath | None = None
     keep_scratch: bool = False
     output_allowance: int = DEFAULT_OUTPUT_ALLOWANCE
+    hashes: HashPasses = field(default_factory=HashPasses)
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,6 +293,7 @@ def observe_sources(
     instants: RunInstants,
     *,
     sidecar_directory: UPath | None,
+    hash_source: bool = True,
 ) -> tuple[dict[str, Observation], dict[str, dict[Bucket, int]], dict[str, UPath]]:
     """Read, describe and bucket every source the profile names.
 
@@ -309,6 +313,7 @@ def observe_sources(
         staged: Each source's local copy, by alias.
         instants: The run's instants; ``described`` is stamped into every sidecar.
         sidecar_directory: Where sidecars are written, or ``None`` for beside the source.
+        hash_source: Digest each source as read into its sidecar, as well as its conversion.
 
     Returns:
         The observations, the bucket counts, and where each sidecar was written, each by alias.
@@ -325,7 +330,7 @@ def observe_sources(
         # rather than being rebuilt later from the same rows.
         metadata: DataframeMetadata
         converted: pl.DataFrame
-        metadata, converted = build_sidecar(frame, original_path=original, created_utc=instants.described, sidecar_directory=directory)
+        metadata, converted = build_sidecar(frame, original_path=original, created_utc=instants.described, sidecar_directory=directory, hash_source=hash_source)
         sidecars[sheet.source] = sidecar_path(original if directory is None else directory / original.name)
 
         bucket_counts: dict[Bucket, int] = {}
@@ -389,6 +394,7 @@ def _produce(
     sidecars_into: UPath | None,
     write: bool,
     output_allowance: int,
+    hashes: HashPasses,
     clock: Callable[[], dt.datetime] | None = None,
 ) -> Produced:
     """Stage, describe, arrange, plan and optionally write one profile, entirely inside ``scratch``.
@@ -407,6 +413,7 @@ def _produce(
         write: Whether to write the workbooks. ``False`` stops after planning, which is what makes
             a plan cost one read of each source rather than a whole export.
         output_allowance: Bytes to leave free for the workbooks, over and above the sources.
+        hashes: Which optional hashing passes to perform.
         clock: Injected source for the shared sidecar timestamp, sampled after staging.
 
     Returns:
@@ -421,14 +428,21 @@ def _produce(
     observations: dict[str, Observation]
     counts: dict[str, dict[Bucket, int]]
     sidecars: dict[str, UPath]
-    observations, counts, sidecars = observe_sources(profile, config, staged, produced_instants, sidecar_directory=sidecars_into)
+    observations, counts, sidecars = observe_sources(profile, config, staged, produced_instants, sidecar_directory=sidecars_into, hash_source=hashes.source)
     named: tuple[NamedWorkbook, ...] = plan_profile(profile, observations, counts)
     if not write:
         return Produced(observations=observations, sidecars=sidecars, named=named, described_utc=described)
 
     written: tuple[WrittenWorkbook, ...]
     sources: tuple[SourceFragments, ...]
-    written, sources = write_profile(named, observations, scratch, sidecar_names={alias: path.name for alias, path in sidecars.items()})
+    written, sources = write_profile(
+        named,
+        observations,
+        scratch,
+        sidecar_names={alias: path.name for alias, path in sidecars.items()},
+        digest_fragments=hashes.fragments,
+        digest_whole=hashes.whole,
+    )
 
     # Before verification, not merely dropped from memory: it frees scratch where the run needs it
     # most, and makes verification's independence structural rather than asserted.
@@ -479,7 +493,7 @@ def preview_profile(config: ExportConfig, profile: ProfileSettings, *, run_id: s
     staleness: ProfileStaleness = select_profile(config, profile, destination, forced=chosen.force)
     scratch: UPath
     with scratch_directory(run_id, root=chosen.scratch_root, keep=chosen.keep_scratch) as scratch:
-        produced: Produced = _produce(config, profile, scratch, instants=instants, sidecars_into=scratch, write=write, output_allowance=chosen.output_allowance)
+        produced: Produced = _produce(config, profile, scratch, instants=instants, sidecars_into=scratch, write=write, output_allowance=chosen.output_allowance, hashes=chosen.hashes)
         return Preview(staleness=staleness, produced=produced, destination=destination, scratch=scratch)
 
 
@@ -516,7 +530,7 @@ def describe_sources(config: ExportConfig, profile: ProfileSettings, *, run_id: 
             # One at a time, deleted as we go: describing needs one source in hand, not all of
             # them, and a profile over several large sources should not need room for every one.
             staged: UPath = copy_file(original, scratch / original.name)
-            build_sidecar(read_parquet(staged), original_path=original, created_utc=instants.described, sidecar_directory=directory)
+            build_sidecar(read_parquet(staged), original_path=original, created_utc=instants.described, sidecar_directory=directory, hash_source=chosen.hashes.source)
             written[alias] = sidecar_path(original if directory is None else directory / original.name)
             staged.unlink(missing_ok=True)
     return written
@@ -727,6 +741,7 @@ def run_profile(
             sidecars_into=sidecar_directory_for(config),
             write=True,
             output_allowance=chosen.output_allowance,
+            hashes=chosen.hashes,
             clock=clock,
         )
         described: dt.datetime = produced.described_utc
@@ -735,6 +750,14 @@ def run_profile(
         sidecars: Mapping[str, UPath] = produced.sidecars
         written: tuple[WrittenWorkbook, ...] = produced.written
         sources: tuple[SourceFragments, ...] = produced.sources
+        schemas: dict[str, dict[str, object]] = {alias: dict(seen.frame.schema) for alias, seen in observations.items()}
+        sealed: tuple[SourceVerdict, ...] = ()
+        if not chosen.hashes.fragments:
+            # Nothing was digested while writing, so verification is the read that records the
+            # fragments' digests, and the manifest is built from what it recorded.
+            pairs: list[tuple[SourceFragments, SourceVerdict]] = [seal_source(scratch, source, schemas[source.source_alias]) for source in sources]  # type: ignore[arg-type]
+            sources = tuple(source for source, _ in pairs)
+            sealed = tuple(verdict for _, verdict in pairs)
 
         manifest: RunManifest = RunManifest(
             run_id=run_id,
@@ -748,8 +771,7 @@ def run_profile(
             workbooks=[book.filename for book in written],
             sidecars=[path.name for path in sidecars.values()],
         )
-        schemas: dict[str, dict[str, object]] = {alias: dict(seen.frame.schema) for alias, seen in observations.items()}
-        verdict: ManifestVerdict = verify_manifest(scratch, manifest, schemas)  # type: ignore[arg-type]
+        verdict: ManifestVerdict = verify_manifest(scratch, manifest, schemas) if chosen.hashes.fragments else ManifestVerdict(sources=sealed)  # type: ignore[arg-type]
 
         if not verdict.valid:
             failed: str = "; ".join(entry.detail for entry in verdict.failures[:3]) or "a source did not reassemble"

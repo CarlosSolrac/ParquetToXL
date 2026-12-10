@@ -59,6 +59,14 @@ Exit codes are `0` ok, `1` something is wrong with the data, `2` usage error, `3
 ⚠️ **`verify` reads workbooks through a library that opens local filenames**, so it reaches a local
 or SMB-mounted destination and not an `abfs://` one. `pqx --help` says so too.
 
+Three switches choose the optional hashing passes; the defaults are the production setting.
+
+| Switch | Default | Does |
+| --- | --- | --- |
+| `--[no-]hash-source` | off | Digest each source as read into its sidecar. Nothing reads it |
+| `--[no-]hash-fragments` | on | Digest each sheet while writing, so a failed verification names the sheet |
+| `--[no-]hash-whole` | off | Digest each source again while writing instead of taking the equal digest from its sidecar |
+
 ## Layout
 
 A uv workspace of eleven packages. The graph is the **runtime** dependency direction; `pqx-testing`

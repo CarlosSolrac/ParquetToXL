@@ -5,6 +5,11 @@ memory. Three options were live and this is the chosen one: recomputing from the
 time reopens the file that verification exists to have unloaded, and storing nothing and checking
 only the total cannot localize a mismatch to a workbook and a sheet.
 
+That pass can be switched off (``digest_fragments``), which trades the localization for its cost.
+Each fragment then carries :data:`UNSEALED` until verification seals it with the digest it reads
+back -- see ``pqx_verify.fragments.seal_source``. The whole-source digest needs no pass of its own
+by default: it is independent of row order, so it is the sidecar's converted-frame digest.
+
 Rows reach their sheets by **slicing the sorted frame in plan order**. The plan says how many rows
 each sheet holds; the sort order says which. Nothing here re-derives a bucket: the counts the
 planner worked from and the slices taken here come from one ordering, so a disagreement between
@@ -14,12 +19,12 @@ them is impossible rather than merely unlikely.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 from zipfile import ZipFile
 
 from pqx_excel.workbook import write_workbook
 from pqx_frame.conversion.to_excel import DataframeConversionToExcel
-from pqx_frame.hashing.binary_aggregate import DataFrameHasherBinaryAggregateHash
+from pqx_frame.hashing.binary_aggregate import BinaryAggregateHashedDataframe, DataFrameHasherBinaryAggregateHash
 from pqx_frame.metadata.columns import ConversionIdentity
 from pqx_plan.manifest import Fragment, SourceFragments
 
@@ -27,12 +32,22 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     import polars as pl
+    from pqx_frame.metadata.columns import DataframeColumnsMetadata
     from pqx_plan.naming import NamedSheet, NamedWorkbook
     from upath import UPath
 
     from pqx_pipeline.ingest import Observation
 
-__all__ = ["WrittenWorkbook", "conversion_identity", "write_profile"]
+__all__ = ["UNSEALED", "WrittenWorkbook", "conversion_identity", "write_profile"]
+
+UNSEALED: Final[BinaryAggregateHashedDataframe] = BinaryAggregateHashedDataframe(scope="dataframe", digest_hex="0" * 32, row_digest_hex="0" * 32)
+"""What a fragment carries until verification seals it, when it was not digested at write time.
+
+The digest of no rows, rather than a marker the model would have to make room for. It fails closed:
+were one ever published, verification would find the sheet's rows where the manifest claims none,
+and the fragments would no longer add up to the whole. The one sheet it is correct for is an empty
+one, where it is the truth.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,12 +110,28 @@ def _slices(observations: Mapping[str, Observation], workbooks: Sequence[NamedWo
     return pieces
 
 
+def _described_whole(observation: Observation) -> BinaryAggregateHashedDataframe:
+    """Return the converted-frame digest the source's sidecar records.
+
+    The arranged frame holds the same rows as the one described, reordered, and the digest is a sum
+    over rows -- so this is what hashing the arranged frame again would produce, without the pass.
+
+    Raises:
+        StopIteration: The description has no ToExcel record, which ``build_sidecar`` always writes.
+    """
+    records: list[DataframeColumnsMetadata] = observation.metadata.column_metadata_of_conversions
+    record: DataframeColumnsMetadata = next(record for record in records if record.conversion is not None and record.conversion.identifier == DataframeConversionToExcel.identifier)
+    return record.dataframe_hashes[0]
+
+
 def write_profile(
     workbooks: Sequence[NamedWorkbook],
     observations: Mapping[str, Observation],
     scratch: UPath,
     *,
     sidecar_names: Mapping[str, str],
+    digest_fragments: bool = True,
+    digest_whole: bool = True,
 ) -> tuple[tuple[WrittenWorkbook, ...], tuple[SourceFragments, ...]]:
     """Write every workbook the plan named, and return them with the manifest's source records.
 
@@ -111,6 +142,10 @@ def write_profile(
             a library that opens it as a local filename -- and because verification then reads from
             scratch rather than over SMB or Azure.
         sidecar_names: Each source's destination-relative sidecar name, keyed by alias.
+        digest_fragments: Digest each sheet while it is in memory. ``False`` records
+            :data:`UNSEALED` instead, for verification to seal.
+        digest_whole: Digest each source's arranged frame. ``False`` takes the sidecar's
+            converted-frame digest instead -- the same value, because the digest ignores row order.
 
     Returns:
         The workbooks written, and one ``SourceFragments`` per source, in the order the
@@ -143,7 +178,7 @@ def write_profile(
                     column_names=list(frame.columns),
                     # Taken here, while the converted frame is still in memory, so verification
                     # needs only the manifest, the sidecar and the workbooks.
-                    expected=hasher.hash_dataframe(frame),
+                    expected=hasher.hash_dataframe(frame) if digest_fragments else UNSEALED,
                 ),
             )
         path: UPath = scratch / workbook.filename
@@ -170,7 +205,7 @@ def write_profile(
             source_path=str(observations[alias].metadata.full_path),
             sidecar_path=sidecar_names[alias],
             conversion=identity,
-            expected_whole=hasher.hash_dataframe(observations[alias].frame),
+            expected_whole=hasher.hash_dataframe(observations[alias].frame) if digest_whole else _described_whole(observations[alias]),
             expected_row_count=observations[alias].shape.rows,
             fragments=fragments[alias],
         )

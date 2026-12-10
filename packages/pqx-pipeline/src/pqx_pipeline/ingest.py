@@ -92,6 +92,7 @@ def build_sidecar(
     sidecar_directory: UPath | None = None,
     timezones: Sequence[str] = (),
     store: str = "json",
+    hash_source: bool = True,
 ) -> tuple[DataframeMetadata, pl.DataFrame]:
     """Describe a staged frame as coming from its original source, and persist the sidecar.
 
@@ -111,6 +112,8 @@ def build_sidecar(
             puts it beside the source, which is ``beside_source``.
         timezones: IANA zones to render the modification time in, beside UTC.
         store: Identifier of the sidecar store to write through.
+        hash_source: Digest the frame as read, as well as its conversion. ``False`` records the
+            source's columns without digests: nothing reads them, and they cost a full pass.
 
     Returns:
         The metadata recorded, and the ToExcel conversion of ``frame`` that describing it
@@ -124,12 +127,14 @@ def build_sidecar(
             file's metadata rather than the whole run. Here the run *is* the file, so a ``None``
             becomes a failure rather than a silently empty description.
     """
+    hasher: DataFrameHasherBinaryAggregateHash = DataFrameHasherBinaryAggregateHash()
     described: DescribedDataframe | None = describe_dataframe(
         frame,
         original_path,
         timezones,
-        [DataFrameHasherBinaryAggregateHash()],
+        [hasher],
         [DataframeConversionToExcel()],
+        source_hashers=[hasher] if hash_source else [],
     )
     if described is None:
         message: str = f"could not describe the frame read for {original_path}; extraction logged the reason and returned nothing"

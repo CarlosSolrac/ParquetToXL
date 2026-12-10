@@ -127,6 +127,57 @@ Left:
 
 ---
 
+## Hashing dominates a run — two passes switched off, more remain
+
+Measured 2026-12-10 on one workstation, 5M rows × 7 columns (Int64, Float64, Int32, two text,
+Date, Datetime):
+
+| Step | Time |
+| --- | --- |
+| Read Parquet | 0.2 s |
+| ToExcel conversion | 0.8 s |
+| Hash the source frame | 51 s |
+| Hash the converted frame | 59 s (about 6 s a column; the Datetime column 19 s) |
+| `column_costs` over the whole frame | 0.84 s |
+| `_sheet_bytes` over 8 sheets | 1.18 s |
+| Write 500k rows to xlsx | 8.9 s (about 89 s projected for 5M) |
+
+A full `run_profile` over 1M rows under cProfile took 192 s: **hashing about 85%** (five full
+passes), the xlsx write about 10%, byte pricing 0.4 s. The hasher is pure Python per cell
+(`xxh3_128_digest` in a loop over `encode_series`), about 10 s per million rows × 7 columns.
+
+Where the five passes are, and what each feeds:
+
+```text
+ Parquet ──read──► frame ──#1 source hash──────────────► sidecar.source_columns_metadata  (nothing reads it)
+                     │
+                     └─ToExcel─► converted ──#2────────► sidecar ToExcel record  ◄── the whole-source proof
+                                    │
+                         arrange + slice
+                                    │
+                 ┌──────────────────┼───────────────────┐
+                 ▼                  ▼                   ▼
+            sheet frames ──#3──► Fragment.expected   #4 whole ──► SourceFragments.expected_whole (== #2)
+                 │
+              write xlsx ──read back──#5──► compared with #3; Σ#3 compared with #4
+```
+
+**Done (2026-12-10):** `HashPasses` switches #1, #3 and #4; production turns #1 and #4 off and
+keeps #3. See `docs/decisions/2026-12-10-optional-hash-passes.md`.
+
+Left:
+
+- **A rebuild of the export alone still re-hashes every source** (#2), contrary to
+  `export-pipeline-spec.md` § "The two markers are independent". Reusing a current sidecar's
+  digest needs the run to trust that the staged bytes are the ones described — T1 and size match —
+  which is what selection already decided.
+- **The hasher itself.** Vectorising `encode_series` + xxh3 (a Polars plugin, or hashing Arrow
+  buffers in batches) is the only change that shortens #2 and #5, the passes the proof needs.
+- **`_sheet_bytes` runs twice** per balanced/banded plan (the shortcut check and the ordered path).
+  0.4 s per million rows; not worth complicating until the hash passes are gone.
+
+---
+
 ## 4. `pqx verify` cannot reach an Azure destination
 
 `fast_excel_reader` and the Excel writers hand `str(path)` to libraries that open **local

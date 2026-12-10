@@ -122,6 +122,12 @@ Per-file skipping would leave a workbook mixing old and new sheets.
 with `sidecar_stale` false and `excel_stale` true, so it rebuilds only the export and does not
 re-hash the Parquet. Neither marker can claim work the other did.
 
+> **Not yet true of the code (2026-12-10).** The first half is: the markers are independent and
+> selection reads them as described. The second is not: `observe_sources` always calls
+> `build_sidecar`, so a run that rebuilds only the export still describes — and hashes — every
+> source again. Reusing the published sidecar's converted digest is backlog item "Hashing
+> dominates a run", not built.
+
 ### The trap
 
 `extract_metadata_from_dataframe` stats whatever path it is handed, and its docstring is explicit
@@ -746,6 +752,13 @@ would lose exactly the record that explains an upgrade.
 `pqx_pipeline.cli`. `run_profile` chains the stages in the order the order matters — select, stage,
 describe, plan, write, drop the staged Parquet, verify, publish — and `pqx` exposes eight verbs
 over it, with `--force`, `--dry-run`, `--scratch-root` and `--keep-scratch`.
+
+**Optional hashing passes. Built (2026-12-10)** as `pqx_pipeline.hash_passes.HashPasses` on
+`RunOptions`, and `--[no-]hash-source`, `--[no-]hash-fragments`, `--[no-]hash-whole` on the CLI.
+Production describes the source frame without digests and takes `expected_whole` from the
+sidecar's converted digest, which is equal because the digest ignores row order. Fragment digests
+stay on. With them off, `pqx_verify.fragments.seal_source` records each sheet's read-back digest
+and checks only their sum against the whole. See `docs/decisions/2026-12-10-optional-hash-passes.md`.
 
 **Verify before publish, and delete the staged Parquet before verifying.** Nothing reaches the
 destination until every fragment has passed, which also makes verification cheap because it reads

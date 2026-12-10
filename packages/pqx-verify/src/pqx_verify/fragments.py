@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from pqx_plan.manifest import Fragment, RunManifest, SourceFragments
     from upath import UPath
 
-__all__ = ["ManifestVerdict", "SourceVerdict", "verify_fragment", "verify_manifest", "verify_source"]
+__all__ = ["ManifestVerdict", "SourceVerdict", "seal_source", "verify_fragment", "verify_manifest", "verify_source"]
 
 ROW_COUNT_MISMATCH_DETAIL: str = "the fragments do not add up to the row count recorded for this source"
 """Checked before the digests, because a dropped fragment gives a clearer error this way."""
@@ -120,6 +120,40 @@ def _written_header(workbook_path: UPath, sheet_name: str) -> list[str | None]:
     return [] if first.height == 0 else [None if cell is None else str(cell) for cell in first.row(0)]
 
 
+def _read_back(destination: UPath, fragment: Fragment, schema: Mapping[str, pl.DataType], *, expected_digest: str | None) -> BinaryAggregateHashedDataframe | Verdict:
+    """Read one sheet back and digest it, or say why it cannot be.
+
+    Args:
+        destination: The directory the fragment's workbook is relative to.
+        fragment: The fragment to read. Its ``expected`` digest is not consulted.
+        schema: The dtypes of the converted frame that was written.
+        expected_digest: What to report as expected on a failure, or ``None`` when nothing is.
+
+    Returns:
+        The sheet's digest, or the verdict that stopped it being taken.
+
+    Raises:
+        FileNotFoundError: The workbook is not there.
+    """
+    workbook_path: UPath = destination / fragment.workbook
+    where: str = f"{fragment.workbook}!{fragment.sheet_name}"
+    if not workbook_path.exists():
+        message: str = f"no workbook at {workbook_path}"
+        raise FileNotFoundError(message)
+    # The boundary covers reading, converting and hashing, not reading alone: a cell can be
+    # readable and still unusable -- an Excel date serial of 2958466 parses to a Polars date in
+    # year 10000, which only fails when the hasher reads the value out.
+    try:
+        written: list[str | None] = _written_header(workbook_path, fragment.sheet_name)
+        if written != fragment.column_names:
+            return Verdict(COLUMNS_DIFFER, f"{where} is headed {written} where the manifest records {fragment.column_names}", expected_digest=expected_digest)
+        back: pl.DataFrame = fast_excel_reader(workbook_path, sheet_names=[fragment.sheet_name], schema=schema, expected_rows=fragment.row_count)
+        converted: pl.DataFrame = DataframeConversionToExcel().metadata_of_converted_dataframe(back, []).converted_dataframe
+        return DataFrameHasherBinaryAggregateHash().hash_dataframe(converted)
+    except (ValueError, KeyError, pl.exceptions.PolarsError, fastexcel.FastExcelError) as error:
+        return Verdict(WORKBOOK_UNREADABLE, f"{where} could not be read as the manifest describes it: {error}", expected_digest=expected_digest)
+
+
 def verify_fragment(destination: UPath, fragment: Fragment, schema: Mapping[str, pl.DataType]) -> Verdict:
     """Read one sheet back and decide whether it holds what the manifest says it should.
 
@@ -137,34 +171,71 @@ def verify_fragment(destination: UPath, fragment: Fragment, schema: Mapping[str,
             mistake rather than a statement about the data, and reporting it as "invalid" would
             make it hard to find.
     """
-    workbook_path: UPath = destination / fragment.workbook
     where: str = f"{fragment.workbook}!{fragment.sheet_name}"
     if fragment.expected.identifier != SUPPORTED_HASHER_IDENTIFIER or fragment.expected.version != SUPPORTED_HASHER_VERSION:
         return Verdict(
             UNSUPPORTED_HASHER,
             f"{where} was digested by {fragment.expected.identifier} v{fragment.expected.version}, and this build recomputes with {SUPPORTED_HASHER_IDENTIFIER} v{SUPPORTED_HASHER_VERSION}",
         )
-    if not workbook_path.exists():
-        message: str = f"no workbook at {workbook_path}"
-        raise FileNotFoundError(message)
-
-    actual: str
-    # The boundary covers reading, converting and hashing, not reading alone: a cell can be
-    # readable and still unusable -- an Excel date serial of 2958466 parses to a Polars date in
-    # year 10000, which only fails when the hasher reads the value out.
-    try:
-        written: list[str | None] = _written_header(workbook_path, fragment.sheet_name)
-        if written != fragment.column_names:
-            return Verdict(COLUMNS_DIFFER, f"{where} is headed {written} where the manifest records {fragment.column_names}", expected_digest=fragment.expected.digest_hex)
-        back: pl.DataFrame = fast_excel_reader(workbook_path, sheet_names=[fragment.sheet_name], schema=schema, expected_rows=fragment.row_count)
-        converted: pl.DataFrame = DataframeConversionToExcel().metadata_of_converted_dataframe(back, []).converted_dataframe
-        actual = DataFrameHasherBinaryAggregateHash().hash_dataframe(converted).digest_hex
-    except (ValueError, KeyError, pl.exceptions.PolarsError, fastexcel.FastExcelError) as error:
-        return Verdict(WORKBOOK_UNREADABLE, f"{where} could not be read as the manifest describes it: {error}", expected_digest=fragment.expected.digest_hex)
-
+    read: BinaryAggregateHashedDataframe | Verdict = _read_back(destination, fragment, schema, expected_digest=fragment.expected.digest_hex)
+    if isinstance(read, Verdict):
+        return read
+    actual: str = read.digest_hex
     if actual != fragment.expected.digest_hex:
         return Verdict(DIGEST_MISMATCH, f"{where} does not hold the rows the manifest records for it", expected_digest=fragment.expected.digest_hex, actual_digest=actual)
     return Verdict(VALID, f"{where} holds the rows the manifest records for it", expected_digest=fragment.expected.digest_hex, actual_digest=actual)
+
+
+def seal_source(destination: UPath, source: SourceFragments, schema: Mapping[str, pl.DataType], *, max_workers: int | None = None) -> tuple[SourceFragments, SourceVerdict]:
+    """Digest every fragment as read back, record those digests, and check they add up to the whole.
+
+    For a source whose fragments were not digested at write time. Their ``expected`` digests are
+    ignored and replaced by what each sheet hashes to when read back, so the record a later
+    ``verify`` checks against is the one this run established from the files themselves.
+
+    **Weaker than** :func:`verify_source`, and knowingly so. Only the sum is checked against the
+    whole-source digest: a failure says the source does not add up, not which sheet is wrong, and a
+    row written to the wrong sheet of the right source still adds up. The read-back digests and the
+    whole-source digest stay independent -- one is taken from the workbooks, the other from the
+    sidecar's description of the source -- which is what keeps the sum a check rather than an echo.
+
+    Args:
+        destination: The directory the manifest's paths are relative to.
+        source: The source's fragments, digested or not, and its whole-source expectations.
+        schema: The dtypes of the converted frame that was written.
+        max_workers: Threads to read fragments with.
+
+    Returns:
+        The source with every fragment's ``expected`` set to its read-back digest, and the verdict.
+        When any fragment could not be read, the source is returned unchanged, its fragment verdicts
+        say which, and no reassembly is attempted.
+    """
+
+    def read(fragment: Fragment) -> BinaryAggregateHashedDataframe | Verdict:
+        """Read one fragment back. Closes over the destination and the schema, which are constant here."""
+        return _read_back(destination, fragment, schema, expected_digest=None)
+
+    pool: ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        reads: tuple[BinaryAggregateHashedDataframe | Verdict, ...] = tuple(pool.map(read, source.fragments))
+
+    rows_found: int = sum(fragment.row_count for fragment in source.fragments)
+    failed: tuple[Verdict, ...] = tuple(outcome for outcome in reads if isinstance(outcome, Verdict))
+    if failed:
+        verdicts: tuple[Verdict, ...] = tuple(
+            outcome if isinstance(outcome, Verdict) else Verdict(VALID, f"{fragment.workbook}!{fragment.sheet_name} was read back", actual_digest=outcome.digest_hex)
+            for fragment, outcome in zip(source.fragments, reads, strict=True)
+        )
+        return source, SourceVerdict(source_alias=source.source_alias, fragments=verdicts, rows_found=rows_found, rows_expected=source.expected_row_count, reassembly=None)
+
+    digests: list[BinaryAggregateHashedDataframe] = [outcome for outcome in reads if not isinstance(outcome, Verdict)]
+    sealed: SourceFragments = source.model_copy(
+        update={"fragments": [fragment.model_copy(update={"expected": digest}) for fragment, digest in zip(source.fragments, digests, strict=True)]},
+    )
+    sealed_verdicts: tuple[Verdict, ...] = tuple(
+        Verdict(VALID, f"{fragment.workbook}!{fragment.sheet_name} was read back and its digest recorded", actual_digest=fragment.expected.digest_hex) for fragment in sealed.fragments
+    )
+    return sealed, SourceVerdict(source_alias=source.source_alias, fragments=sealed_verdicts, rows_found=rows_found, rows_expected=source.expected_row_count, reassembly=_reassembly(sealed))
 
 
 def verify_source(destination: UPath, source: SourceFragments, schema: Mapping[str, pl.DataType], *, max_workers: int | None = None) -> SourceVerdict:

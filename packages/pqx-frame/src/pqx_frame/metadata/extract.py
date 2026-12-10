@@ -47,6 +47,8 @@ def describe_dataframe(
     timezones: Sequence[str],
     hashers: Sequence[DataFrameHasherBaseClass],
     conversions: Sequence[DataframeConversionBaseClass],
+    *,
+    source_hashers: Sequence[DataFrameHasherBaseClass] | None = None,
 ) -> DescribedDataframe | None:
     """Describe one file's frame, its modification time, and every conversion of it.
 
@@ -76,6 +78,9 @@ def describe_dataframe(
         hashers: The hashers to digest the source frame and every conversion with.
         conversions: The conversions to model, in order. Each contributes one entry to
             ``column_metadata_of_conversions``, at the same index.
+        source_hashers: The hashers to digest the source frame with, when they differ from
+            ``hashers``. ``None`` uses ``hashers``. An empty sequence records the source's columns
+            without digests, which spares a full hashing pass when nothing reads them.
 
     Returns:
         The record and every conversion's frame, or ``None`` when anything raised. A ``None``
@@ -89,7 +94,7 @@ def describe_dataframe(
             full_path=str(path),
             modified_utc=modified_utc,
             modified_in_timezones={name: modified_utc.astimezone(ZoneInfo(name)) for name in timezones},
-            source_columns_metadata=build_columns_metadata(df, hashers),
+            source_columns_metadata=build_columns_metadata(df, hashers if source_hashers is None else source_hashers),
             column_metadata_of_conversions=[result.columns_metadata for result in results],
         )
         return DescribedDataframe(metadata=metadata, converted=tuple(result.converted_dataframe for result in results))

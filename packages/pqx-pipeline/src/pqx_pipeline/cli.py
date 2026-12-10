@@ -54,6 +54,7 @@ from pqx_sidecar.document import SidecarDocument
 from pqx_verify.fragments import ManifestVerdict, verify_manifest
 from pydantic import ValidationError
 
+from pqx_pipeline.hash_passes import HashPasses
 from pqx_pipeline.locations import REPORT_JSON_GLOB, manifest_path, reports_directory
 from pqx_pipeline.run import Preview, RunInstants, RunOptions, RunOutcome, describe_sources, preview_profile, run_profile, select_profile
 from pqx_pipeline.staleness import ProfileStaleness, SourceStaleness, excel_record, read_receipt
@@ -370,6 +371,7 @@ def _publish(invocation: Invocation, profile: ProfileSettings) -> int:
             scratch_root=invocation.options.scratch_root,
             keep_scratch=invocation.options.keep_scratch,
             output_allowance=invocation.options.output_allowance,
+            hashes=invocation.options.hashes,
         ),
         stream=invocation.stream,
         now=invocation.now,
@@ -419,6 +421,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dry-run", action="store_true", help="report what would happen and change nothing")
     parser.add_argument("--scratch-root", default=None, metavar="PATH", help="work here instead of the platform temporary directory")
     parser.add_argument("--keep-scratch", action="store_true", help="leave the scratch directory in place, for inspecting a failed run")
+    production: HashPasses = HashPasses()
+    parser.add_argument("--hash-source", action=argparse.BooleanOptionalAction, default=production.source, help="digest each source as read into its sidecar; nothing reads it (default: off)")
+    parser.add_argument(
+        "--hash-fragments",
+        action=argparse.BooleanOptionalAction,
+        default=production.fragments,
+        help="digest each sheet while writing, so verification can name a failing sheet; without it only the sum is checked (default: on)",
+    )
+    parser.add_argument(
+        "--hash-whole",
+        action=argparse.BooleanOptionalAction,
+        default=production.whole,
+        help="digest each source again while writing rather than take the equal digest from its sidecar (default: off)",
+    )
     parser.add_argument("verb", choices=list(VERBS), help="what to do")
     return parser
 
@@ -495,7 +511,13 @@ def main(
         config=config,
         config_path=config_path,
         profiles=profiles,
-        options=RunOptions(force=bool(parsed.force), dry_run=bool(parsed.dry_run), scratch_root=None if parsed.scratch_root is None else ZPath(str(parsed.scratch_root)), keep_scratch=bool(parsed.keep_scratch)),
+        options=RunOptions(
+            force=bool(parsed.force),
+            dry_run=bool(parsed.dry_run),
+            scratch_root=None if parsed.scratch_root is None else ZPath(str(parsed.scratch_root)),
+            keep_scratch=bool(parsed.keep_scratch),
+            hashes=HashPasses(source=bool(parsed.hash_source), fragments=bool(parsed.hash_fragments), whole=bool(parsed.hash_whole)),
+        ),
         stream=out,
         now=moment,
         clock=run_clock,
